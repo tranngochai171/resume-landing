@@ -49,7 +49,6 @@ html:has(.os) {
   scroll-behavior: smooth;
 }
 
-.os a { color: inherit; }
 .os ::selection { background: var(--pink); color: var(--void); }
 
 /* ---------- keyframes (os- prefixed to avoid colliding with elegant) ---------- */
@@ -131,7 +130,7 @@ html:has(.os) {
 }
 .os-reboot:hover { background: rgba(0, 229, 255, .14); box-shadow: 0 0 16px rgba(0, 229, 255, .4); }
 .os-reboot .ic { font-size: 13px; }
-.os a.os-cta {
+.os-cta {
   color: var(--void); text-decoration: none; font-weight: 700; background: var(--pink);
   padding: 8px 14px; border-radius: 2px; box-shadow: 0 0 18px rgba(255, 45, 149, .5); transition: box-shadow .2s;
 }

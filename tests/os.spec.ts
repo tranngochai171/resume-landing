@@ -31,4 +31,9 @@ test.describe('TOPY.OS page', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('.os-boot')).toHaveCount(0, { timeout: 1000 });
   });
+
+  test('text on the pink buttons is dark enough to read', async ({ page }) => {
+    await openOs(page);
+    await expect(page.locator('.os-btn-pink')).toHaveCSS('color', 'rgb(5, 5, 12)');
+  });
 });
