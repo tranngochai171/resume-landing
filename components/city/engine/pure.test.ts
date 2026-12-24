@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deadzone, gearOf, introLogCount, introPct, introStatus, kmh, laneLimit, mkRng, railTop, rpmOf, sectorAt } from './pure';
+import { CPS } from '../data';
+import { deadzone, drive, gearOf, introLogCount, introPct, introStatus, kmh, laneLimit, mkRng, railTop, rpmOf, sectorAt } from './pure';
 
 // The design's RNG, verbatim from the prototype: the city must be generated from the exact same sequence.
 // prettier-ignore
@@ -107,12 +108,45 @@ describe('railTop', () => {
 
 describe('laneLimit', () => {
   it('narrows the road to the centre arch of the first gate, and not in the air', () => {
-    expect(laneLimit(false, 100)).toBe(9.3);
-    expect(laneLimit(false, 45)).toBe(9.3);
-    expect(laneLimit(false, 26)).toBeCloseTo(7.35);
-    expect(laneLimit(false, 7)).toBe(5.4);
-    expect(laneLimit(false, -6.9)).toBe(5.4);
-    expect(laneLimit(false, -7)).toBe(9.3);
-    expect(laneLimit(true, 0)).toBe(15);
+    const z = CPS[0].z;
+    expect(laneLimit(false, z + 100)).toBe(9.3);
+    expect(laneLimit(false, z + 45)).toBe(9.3);
+    expect(laneLimit(false, z + 26)).toBeCloseTo(7.35);
+    expect(laneLimit(false, z + 7)).toBe(5.4);
+    expect(laneLimit(false, z - 6.9)).toBe(5.4);
+    expect(laneLimit(false, z - 7)).toBe(9.3);
+    expect(laneLimit(true, z)).toBe(15);
+  });
+});
+
+describe('drive', () => {
+  const run = (secs: number, c: Partial<Parameters<typeof drive>[2]>, b = { x: 0, y: 1.35, z: 150, v: 0, st: 0 }, each: (b: { x: number; z: number; v: number }) => void = () => {}) => {
+    for (let i = 0; i < secs * 60; i++) {
+      drive(b, 1 / 60, { thr: 1, brk: 0, turn: 0, boost: false, ...c });
+      each(b);
+    }
+    return b;
+  };
+
+  it('tops out at 90, or 140 with boost', () => {
+    expect(run(6, {}).v).toBeCloseTo(90, 0);
+    expect(run(6, { boost: true }).v).toBeCloseTo(139.5, 0);
+  });
+
+  it('bleeds speed off after a boost instead of dropping it at once', () => {
+    const b = run(6, { boost: true });
+    run(0.2, {}, b);
+    expect(b.v).toBeGreaterThan(115);
+    run(1.5, {}, b);
+    expect(b.v).toBeCloseTo(90, 0);
+  });
+
+  it('keeps a bike that leans on the edge inside the road and inside both arches, even at full boost', () => {
+    for (const turn of [-1, 1])
+      run(20, { boost: true, turn }, undefined, (b) => {
+        expect(Math.abs(b.x)).toBeLessThanOrEqual(9.31);
+        if (Math.abs(b.z - CPS[0].z) < 6) expect(Math.abs(b.x)).toBeLessThan(6);
+        if (Math.abs(b.z - CPS[4].z) < 6) expect(Math.abs(b.x)).toBeLessThan(7.5);
+      });
   });
 });

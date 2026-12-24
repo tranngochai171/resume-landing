@@ -2,7 +2,7 @@ import { CPS } from '../data';
 import type { Engine } from './engine';
 import { animCockpit } from './cockpit';
 import { collectNear } from './shards';
-import { introLogCount, introPct, introStatus, kmh, laneLimit, railTop, sectorAt } from './pure';
+import { drive, introLogCount, introPct, introStatus, kmh, railTop, sectorAt } from './pure';
 
 /** Cold-boot flyover: ~11s along the camera path while the loader fills; then the "ready" card. */
 export function intro(e: Engine, dt: number, t: number) {
@@ -34,22 +34,12 @@ export function ride(e: Engine, dt: number, t: number) {
     thr = b.v < tg - 1 ? 0.7 : 0;
     brk = b.v > tg + 3 ? (S.hold ? 1.3 : 0.4) : 0;
   }
-  const maxV = (fly ? 120 : 90) * (boost ? 1.55 : 1);
-  b.v += thr * (boost ? 62 : 34) * dt;
-  b.v -= brk * 72 * dt;
-  b.v -= b.v * 0.16 * dt * (thr ? 0.35 : 1);
   if (e.wheel) {
     if (!(S.auto && S.hold)) b.v += e.wheel * 0.03;
     e.wheel = 0;
   }
-  b.v = Math.max(-8, Math.min(maxV, b.v));
-  if (!thr && !brk && Math.abs(b.v) < 0.3) b.v = 0;
-  const inp = (k.d ? 1 : 0) - (k.a ? 1 : 0);
-  b.st += (inp - b.st) * Math.min(1, dt * 5);
   const air = fly || e.landing;
-  b.x += b.st * (5 + Math.abs(b.v) * 0.2) * dt;
-  const lim = laneLimit(air, b.z - CPS[0].z), cx = Math.max(-lim, Math.min(lim, b.x));
-  b.x += (cx - b.x) * (air ? 1 : Math.min(1, dt * 5));
+  drive(b, dt, { thr, brk, turn: (k.d ? 1 : 0) - (k.a ? 1 : 0), boost }, fly ? 120 : 90, air);
   const vUp = (k.up ? 1 : 0) - (k.dn ? 1 : 0);
   if (fly) e.alt = Math.max(6, Math.min(150, e.alt + vUp * 28 * dt));
   if (fly) {
@@ -65,7 +55,6 @@ export function ride(e: Engine, dt: number, t: number) {
     }
   } else b.y = 1.35;
   e.tdT += dt;
-  b.z -= b.v * dt;
   if (b.z < -2700) {
     b.z += 2850;
     e.visited.clear();
