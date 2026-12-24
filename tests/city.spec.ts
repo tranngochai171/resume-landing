@@ -90,13 +90,13 @@ async function checkStop(page: Page, mobile: boolean) {
   // The layout does not need the 3D picture, which takes SwiftShader up to a second per frame.
   await setHidden(page, true);
   const parts = ['.city-panel', '.city-hold button', ...(mobile ? ['.city-mtoggles', '.city-mrail'] : ['.city-top-left', '.city-toggles', '.city-rail', '.city-speedo'])];
-  for (const [width, height] of mobile ? [[360, 640], [412, 839]] : [[760, 500], [800, 450], [960, 1040], [1024, 768], [1440, 900]]) {
+  for (const [width, height] of mobile ? [[360, 640], [844, 390], [412, 839]] : [[760, 500], [800, 450], [960, 1040], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     expect(await clashes(page, parts, 6), `${width}x${height}`).toEqual([]);
     expect(await broken(page, '.city-hold button, .city-work-meta > :last-child, .city-toggles > *'), `${width}x${height}`).toEqual([]);
-    // The bike's own screen in the middle of the dashboard, as the camera sees it.
+    // The bike's own screen in the middle of the dashboard, as the camera sees it. A phone held upright has no room beside it.
     const b = (await stop.boundingBox())!;
-    if (!mobile) expect(b.x > width / 2 + 0.17 * height || b.y + b.height < 0.73 * height, `CONTINUE RIDE on the dashboard at ${width}x${height}`).toBe(true);
+    if (!mobile || width > height) expect(b.x > width / 2 + 0.17 * height || b.y + b.height < 0.73 * height, `CONTINUE RIDE on the dashboard at ${width}x${height}`).toBe(true);
   }
   // It comes in from below, not from the side.
   const aside = await stop.evaluate((el) => {
@@ -140,10 +140,11 @@ test.describe('Neon City (3D)', () => {
       await expect(panel).toContainText(f.text);
       if (f.t === 'WORK') await checkStop(page, mobile);
     }
+    if (mobile) await page.setViewportSize({ width: 360, height: 640 });
+    expect(await broken(page, '.city-links a')).toEqual([]);
     await panel.getByRole('button', { name: /CLOSE/ }).click();
     await expect(panel).toBeHidden();
     if (mobile) {
-      await page.setViewportSize({ width: 360, height: 640 });
       expect(await clashes(page, ['.city-reopen', '.city-mtoggles', '.city-mrail', '.city-mshards'], 4)).toEqual([]);
       expect(await broken(page, '.city-mshards > *')).toEqual([]);
     }

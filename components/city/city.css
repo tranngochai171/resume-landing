@@ -583,6 +583,8 @@
   .city-top-left {
     flex: 1 1 0;
     min-width: 0;
+    /* As tall as the switches, which leave when a race ends. */
+    min-height: 32px;
     flex-wrap: nowrap;
     white-space: nowrap;
   }
@@ -688,19 +690,26 @@
 }
 .city-mshards {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  gap: 4px;
   font-size: 9.5px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   white-space: nowrap;
   color: #ffc53d;
-  text-shadow: 0 1px 6px #000;
+}
+/* The row hangs in front of lit stalls and windows, so each part has its own dark ground. */
+.city-mshards > * {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 7px;
+  background: rgba(5, 3, 10, 0.72);
+  border-radius: 2px;
 }
 .city .city-m2d {
   pointer-events: auto;
-  color: #9a9ab4;
-  padding: 4px 0 4px 8px;
+  color: #c7c7da;
 }
 
 /* Sector rail (desktop) */
@@ -906,6 +915,7 @@
   padding: 7px 14px;
   transform: translateX(-50%);
   text-align: center;
+  text-wrap: balance;
   line-height: 1.6;
   font-size: 12px;
   font-weight: 700;
@@ -977,6 +987,7 @@
   background: linear-gradient(to top, rgba(5, 3, 10, 0.92) 20%, rgba(5, 3, 10, 0.55) 48%, transparent 66%);
 }
 .city-result-tag {
+  text-wrap: balance;
   padding: 5px 12px;
   background: rgba(5, 3, 10, 0.68);
   border-radius: 2px;
@@ -1025,14 +1036,14 @@
 }
 .city-mrace {
   pointer-events: auto;
-  background: rgba(255, 170, 50, 0.12);
+  background: rgba(40, 24, 4, 0.72);
   border: 1px solid rgba(255, 197, 61, 0.55);
   color: #ffc53d;
   font-family: inherit;
   font-size: 9.5px;
   letter-spacing: 0.1em;
   min-height: 34px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: 2px;
 }
 .city-touch button {
@@ -1123,6 +1134,12 @@
   bottom: calc(14px + env(safe-area-inset-bottom));
   width: max-content;
   margin: 0 auto;
+}
+/* Held sideways, a phone has room for it beside the bike's screen, right under the file. */
+@media (orientation: landscape) {
+  .city--m .city-hold {
+    margin-right: 12px;
+  }
 }
 .city-hold button {
   font-family: var(--city-mono);
@@ -1224,6 +1241,10 @@
   line-height: 1.6;
   color: #c7c7da;
   text-wrap: pretty;
+}
+/* Highlights with a hyphen, like 5-25, stay in one piece. */
+.city-copy span {
+  white-space: nowrap;
 }
 
 /* About */
@@ -1469,7 +1490,7 @@
 .city-contact-title {
   margin: 0;
   font-weight: 700;
-  font-size: 40px;
+  font-size: min(40px, 9vw);
   line-height: 0.95;
   color: #fff;
   text-shadow: 0 0 26px rgba(0, 229, 255, 0.3);
@@ -1496,14 +1517,16 @@
   margin-top: 4px;
 }
 .city-links {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   font-family: var(--city-mono);
   font-size: 11px;
   letter-spacing: 0.12em;
 }
 .city .city-links a {
+  flex: 1 1 0;
+  min-width: max-content;
   padding: 12px 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 3px;

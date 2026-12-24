@@ -433,7 +433,7 @@ export function CityHome() {
               <div data-c="race-pop" className="city-race-pop" />
               {s.race === 'count' && (
                 <p className="city-race-how">
-                  {mobile ? 'STEER ◀ ▶' : 'A D STEER · SHIFT BOOST'} · GREEN GATES REFILL YOUR BOOST
+                  {mobile ? 'STEER ◀ ▶' : 'A D STEER · SHIFT BOOST'} · GREEN&nbsp;GATES REFILL YOUR BOOST
                 </p>
               )}
               {mobile && (
