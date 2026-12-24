@@ -51,7 +51,7 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
   const [active, setActive] = useState(false);
   const [started, setStarted] = useState(false);
   const [result, setResult] = useState<'won' | 'lost' | null>(null);
-  const [status, setStatus] = useState('AWAITING BREACH — press INITIATE');
+  const [status, setStatus] = useState('AWAITING BREACH: press INITIATE');
   const [count, setCount] = useState(0);
 
   const barRef = useRef<HTMLDivElement>(null);
@@ -163,7 +163,7 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
         <div className="os-eyebrow" data-reveal>[ 07 // BREACH ]</div>
         <h2 className="os-h2" data-reveal data-scramble data-text="BREACH PROTOCOL">BREACH PROTOCOL</h2>
         <p className="os-p" data-reveal style={{ maxWidth: 660, marginBottom: 26 }}>
-          Bored of scrolling? Breach the node. Pick a code — your next pick locks to its <span className="c">column</span>, then its <span className="p">row</span>. Line the daemon up in your buffer before the trace catches you.{' '}
+          Bored of scrolling? Breach the node. Pick a code, and your next pick locks to its <span className="c">column</span>, then its <span className="p">row</span>. Line the daemon up in your buffer before the trace catches you.{' '}
           <span style={{ color: DIM, fontFamily: MONO, fontSize: 13 }}>(or type </span>
           <span style={{ color: PINK, fontFamily: MONO, fontSize: 13 }}>breach</span>
           <span style={{ color: DIM, fontFamily: MONO, fontSize: 13 }}> in the terminal)</span>
@@ -176,7 +176,7 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: PINK }} />
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#f2c14e' }} />
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: GREEN }} />
-              <span style={{ marginLeft: 6 }}>breach//ICE — secure node</span>
+              <span style={{ marginLeft: 6 }}>breach//ICE: secure node</span>
             </span>
             <span style={{ color: PINK }}>⚠ INTRUSION COUNTERMEASURES</span>
           </div>

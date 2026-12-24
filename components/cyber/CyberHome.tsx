@@ -305,7 +305,7 @@ export function CyberHome() {
     // No key configured → fall back to the user's mail client (best we can do with no backend).
     if (!key) {
       sfx('click');
-      const body = encodeURIComponent(`${msg}\n\n— ${from}`);
+      const body = encodeURIComponent(`${msg}\n\n- ${from}`);
       window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent('Project inquiry via topy.os')}&body=${body}`;
       return;
     }

@@ -154,4 +154,13 @@ test.describe('TOPY.OS page', () => {
     await page.locator('.os-transmit').click();
     await expect(email).toHaveAttribute('data-said', /\w/);
   });
+
+  test('no long dash is left in anything a visitor sees', async ({ page }) => {
+    await openOs(page);
+    const text = await page.evaluate(() => [
+      document.title, document.querySelector('.os')!.textContent,
+      ...Array.from(document.querySelectorAll('.os *')).flatMap((el) => ['placeholder', 'title', 'aria-label', 'alt'].map((a) => el.getAttribute(a) ?? '')),
+    ].join(' '));
+    expect(text.match(/.{0,30}[\u2013\u2014].{0,30}/g)).toBeNull();
+  });
 });
