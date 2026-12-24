@@ -59,7 +59,6 @@ export async function buildCockpit(cam: T.PerspectiveCamera, rear: Mirrors['uni'
   const dark = new T.MeshPhysicalMaterial({ color: 0x16131f, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, flatShading: true, side: DS });
   const black = new T.MeshStandardMaterial({ color: 0x07060b, metalness: 0.3, roughness: 0.7 });
   const gold = new T.MeshStandardMaterial({ color: 0xd9a24a, metalness: 1, roughness: 0.22 });
-  const chrome = new T.MeshStandardMaterial({ color: 0xb8c4d6, metalness: 1, roughness: 0.04 });
   const rubber = new T.MeshStandardMaterial({ color: 0x0b0a0e, metalness: 0.1, roughness: 0.65 });
   const glass = new T.MeshPhysicalMaterial({ color: 0x6a4a9a, metalness: 0, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.16, side: DS, depthWrite: false });
   const nP = new T.MeshBasicMaterial({ color: C(1.1, 0.18, 0.65) }), nC = new T.MeshBasicMaterial({ color: C(0.15, 0.85, 1.1) });

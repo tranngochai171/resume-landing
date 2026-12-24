@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mkRng } from '../pure';
-import { canvasTex, type Fonts } from '../textures';
+import type { Fonts } from '../textures';
 import type { Uni } from '../world';
 import type { Slice } from '../yield';
 import { HAZE, NOISE, type Glow, type RGB } from './light';

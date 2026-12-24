@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mkRng } from '../pure';
-import { canvasTex, type Fonts } from '../textures';
+import type { Fonts } from '../textures';
 import { box, vehicle, type Part } from '../track';
 import type { Uni } from '../world';
 import type { Slice } from '../yield';
