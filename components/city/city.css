@@ -525,6 +525,28 @@
 .city-key {
   color: #55556e;
 }
+/* One line on a laptop, whatever the sector is called: the key hints give way first, then the end of the name. */
+@media (min-width: 1200px) {
+  .city-top-left {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .city-sector {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* Room for the glow of the letters. */
+    padding: 10px 0;
+    margin: -10px 0;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .city-toggles--all .city-key {
+    display: none;
+  }
+}
 .city-hints {
   flex: 1 1 100%;
   display: flex;
