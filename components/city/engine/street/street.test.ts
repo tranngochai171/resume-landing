@@ -1,18 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLamp, nearGate, onSquare, OPEN } from '../gates/plan';
+import { readModel } from '../models';
 import { laneLimit } from '../pure';
 import type { Uni } from '../world';
-import { buildCrowd, kerbLane } from './crowd';
+import { buildCrowd, kerbLane, MEN, WOMEN } from './crowd';
 import type { House } from './houses';
 import { Glow } from './light';
-import { figures, STROLL } from './people';
+import { BEND, fetchPeople, STROLL, type People } from './people';
 import { ROOMS } from './rooms';
 import { screenSpots } from './screens';
 import { Row, twoMakes, type Copy } from './things';
 import { buildWires } from './wires';
 
 const uni = {} as Uni, paint = new T.ShaderMaterial(), KERB = 11.05;
+const model = <About>(name: string) => readModel<About>(new Uint8Array(gunzipSync(readFileSync(`public/models/${name}`))).buffer);
+const cast = model<People['cast']['about']>('people.bin');
 /** Avenue positions of what a row shows at the moment. */
 const shown = ({ mesh }: Row) => (mesh.visible ? Array.from({ length: mesh.geometry.instanceCount }, (_, i) => mesh.geometry.attributes.iP.getZ(i)) : []);
 
@@ -60,38 +65,111 @@ describe('Glow', () => {
   });
 });
 
-describe('people', () => {
-  it.each([4, 7])('hang every point of a leg or an arm on its own joint (%d sides)', (q) => {
-    for (const g of Object.values(figures(q))) {
-      const { position: p, aJ } = g.attributes;
-      expect(aJ.count).toBe(p.count);
-      for (let i = 0; i < p.count; i++) {
-        const on = aJ.getX(i);
-        if (on) expect(Math.sign(p.getX(i))).toBe(on % 2 ? -1 : 1);
-        if (on === 1 || on === 2) expect(p.getY(i)).toBeLessThan(0.96);
-        if (on > 2) expect(p.getY(i)).toBeGreaterThan(0.8);
-      }
+describe('the models', () => {
+  it.each([['people.bin', 4]])('%s: every triangle has its points', (name, size) => {
+    const { list } = model(name), points = list(Int8Array, 'normal').length / size, index = list(Uint16Array, 'index');
+    expect(index.length % 3).toBe(0);
+    expect(index.reduce((a, b) => Math.max(a, b), 0)).toBe(points - 1);
+    expect(list(Uint16Array, 'position').length).toBe(points * 4);
+    expect(list(Uint16Array, 'uv').length).toBe(points * 2);
+  });
+
+  it('move every point by joints that exist, wholly', () => {
+    const { about, list } = cast, joint = list(Uint8Array, 'joint'), weight = list(Uint8Array, 'weight');
+    for (let i = 0; i < joint.length; i += 4) {
+      expect(Math.max(joint[i], joint[i + 1], joint[i + 2])).toBeLessThan(about.joints);
+      expect(weight[i] + weight[i + 1] + weight[i + 2]).toBe(255);
     }
+    expect(list(Int16Array, 'bones').length).toBe(about.rows * about.joints * 8);
+    for (const [row, frames, seconds] of Object.values(about.clips)) expect(row + frames <= about.rows && frames > 0 && seconds > 0).toBe(true);
+  });
+
+  it('come in three makes, each coarser than the one before', () => {
+    const { about, list } = cast, n = list(Uint16Array, 'index').length;
+    for (const makes of Object.values(about.meshes)) {
+      expect(makes).toHaveLength(3);
+      for (const [from, count] of makes) expect(from % 3 === 0 && from + count <= n).toBe(true);
+      expect(makes[0][1] > makes[1][1] && makes[1][1] > makes[2][1]).toBe(true);
+    }
+  });
+
+  describe('on their way', () => {
+    const answer = (fn: (url: string) => Response) => {
+      vi.stubGlobal('fetch', async (url: string) => fn(url));
+      vi.stubGlobal('createImageBitmap', async () => ({}));
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      return fetchPeople();
+    };
+    afterEach(() => (vi.unstubAllGlobals(), vi.restoreAllMocks()));
+
+    it('arrive in one piece', async () => {
+      const people = await answer((url) => new Response(readFileSync(`public${url}`)));
+      expect(people!.cast.about).toEqual(cast.about);
+    });
+
+    it.each([['missing', '', 404], ['broken', '<html>', 200]])('are done without when %s', async (_, body, status) => {
+      expect(await answer(() => new Response(body, { status }))).toBeNull();
+    });
   });
 });
 
 describe('the pavements', async () => {
   // Shops of every kind side by side, on the squares too: the crowd has to keep off those by itself.
   const houses = [-1, 1].flatMap((s) => Array.from({ length: 560 }, (_, i): House => ({ s, z: 330 - i * 6.2, w: 9, d: 5 + (i % 3) * 0.6, h: 17, c: [1, 1, 1], sells: [null, ...ROOMS][i % 9], sign: true })));
-  const { rows } = await buildCrowd(new T.Scene(), uni, paint, new Glow(), houses, async () => {});
+  const scene = new T.Scene(), { rows, traffic, fill } = await buildCrowd(scene, uni, paint, new Glow(), houses, async () => {});
+  const scooters = scene.children.find((o) => (o as Row['mesh']).material === paint && !rows.some((r) => r.mesh === o)) as Row['mesh'];
+  traffic.move(1, 0, true);
+  const waiting = scooters.visible;
+  const people = await fill({ cast, skins: {} as ImageBitmap, guests: {} as ImageBitmap }, 4, async () => {});
+  /** Everybody drawn by some rows, each once: where they are, and the recording they move by. */
+  const everybody = (from: Row['mesh'][]) => {
+    const all = new Map<string, { x: number; z: number; does: string }>(), clips = Object.keys(cast.about.clips);
+    for (const { geometry: g } of from) {
+      const v = (g.attributes.iP as T.InterleavedBufferAttribute).data.array;
+      for (let i = 0; i < g.instanceCount * 12; i += 12) if (v[i]) all.set([v[i], v[i + 2], v[i + 6], v[i + 7]].join(), { x: v[i], z: v[i + 2], does: clips[v[i + 5] % 32] });
+    }
+    return Array.from(all.values());
+  };
+  const count = (r: Row[]) => r.reduce((n, { mesh }) => n + (mesh.geometry.attributes.iP as T.InterleavedBufferAttribute).data.count, 0);
 
-  it('are full', () => expect(rows.reduce((n, r) => n + (r.mesh.geometry.attributes.iP as T.InterleavedBufferAttribute).data.count, 0)).toBeGreaterThan(5000));
+  it('are full', () => {
+    expect(count(rows)).toBeGreaterThan(5000);
+    expect(count(people)).toBeGreaterThan(3000);
+  });
 
   it('leave the road and the squares of the landmarks free', () => {
-    for (const { mesh } of rows) {
-      const strolls = (mesh.material as T.ShaderMaterial).vertexShader.includes(`${2 * STROLL}.`) ? STROLL / 2 : 0;
+    for (const { mesh } of rows)
       corners(mesh, (at) => {
         // Hidden rows of nothing hold one empty copy at the origin.
         if (!at.x) return;
         if (Math.abs(at.x) < KERB) throw new Error(`on the road at ${at.toArray()}`);
-        if (OPEN.some((o) => at.z - strolls < o.from && at.z + strolls > o.to)) throw new Error(`on a square at ${at.toArray()}`);
+        if (OPEN.some((o) => at.z < o.from && at.z > o.to)) throw new Error(`on a square at ${at.toArray()}`);
       });
+  });
+
+  it('keep everybody off the road and the squares, whatever they do', () => {
+    const seen = new Set<string>();
+    for (let z = 300; z > -3050; z -= 100) {
+      people.forEach((r) => r.move(z, 60));
+      for (const { x, z: at, does } of everybody(people.map((r) => r.mesh))) {
+        if (!does) throw new Error(`nothing to do at ${x}, ${at}`);
+        seen.add(does);
+        const [far, wide] = cast.about.clips[does][3] ? [STROLL / 2 + BEND, BEND] : [0, 0];
+        if (Math.abs(x) - wide - 0.3 < KERB) throw new Error(`on the road at ${x}, ${at}`);
+        if (OPEN.some((o) => at - far < o.from && at + far > o.to)) throw new Error(`on a square at ${x}, ${at}`);
+      }
     }
+    expect([...WOMEN, ...MEN].filter((who) => !cast.about.meshes[who])).toEqual([]);
+    expect(seen.size).toBeGreaterThan(9);
+  });
+
+  it('put somebody on every scooter under way, once people are there', () => {
+    expect(waiting).toBe(false);
+    traffic.move(1, 0, true);
+    const at = Array.from({ length: scooters.geometry.instanceCount }, (_, i) => scooters.geometry.attributes.iP.getZ(i)), teams = scene.children.filter((o) => o instanceof T.Mesh && !rows.some((r) => r.mesh === o) && !people.some((r) => r.mesh === o) && o !== scooters && o.visible) as Row['mesh'][];
+    const on = everybody(teams).filter(({ does }) => does.endsWith('.drive')).map(({ z }) => z);
+    expect(on.length).toBeGreaterThan(9);
+    expect(on.sort()).toEqual(at.sort());
   });
 });
 

@@ -1,8 +1,7 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, vehicle, type Part } from '../track';
 import type { RGB } from './light';
-import { limb, seated } from './people';
+import { limb } from './things';
 
 type V3 = [number, number, number];
 const BLACK: RGB = [0.018, 0.018, 0.022], STEEL: RGB = [0.42, 0.44, 0.48];
@@ -76,9 +75,5 @@ function scooter(ridden: boolean, fine: boolean): Part[] {
 }
 
 export const parked = (fine: boolean) => vehicle(scooter(false, fine));
-
-/** Riders on the move: alone, or with somebody on the back seat. */
-export function riding(two: boolean) {
-  const at = (z: number, hand: V3, foot: V3) => vehicle(seated(0.79, hand, foot, 7, true)).translate(0, 0, z);
-  return mergeGeometries([vehicle(scooter(true, true)), at(0.16, [0.27, 1.05, -0.49], [0.15, 0.38, -0.2]), ...(two ? [at(0.52, [0.12, 1.0, -0.3], [0.2, 0.42, -0.1])] : [])]);
-}
+/** Under way; who sits on it is in scripts/people/build.mjs. */
+export const ridden = () => vehicle(scooter(true, true));

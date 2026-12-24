@@ -1,11 +1,13 @@
 import * as T from 'three';
 import { CPS } from '../data';
 import { mkRng } from './pure';
+import type { Upload } from './models';
 import { canvasTex, type Fonts } from './textures';
 import { buildGates, type GateBits } from './monuments';
 import { isLamp, nearGate, onSquare } from './gates/plan';
 import { buildDragon, type Dragon } from './dragon';
 import { buildTrack, type Track } from './track';
+import type { People } from './street/people';
 import { buildCrowd, type Traffic } from './street/crowd';
 import { buildHouses, type House } from './street/houses';
 import { Glow, type RGB } from './street/light';
@@ -62,6 +64,8 @@ export type World = GateBits & {
   /** What is only drawn near the rider, and the reflections in the wet road and in the mirrors of the bike. */
   rows: Row[];
   traffic: Traffic;
+  /** Puts the people in the street once they have arrived. */
+  fill: (p: People, maxAniso: number, upload: Upload) => Promise<void>;
   mirrors: Mirrors;
   glow: Glow;
 };
@@ -611,5 +615,10 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
   await slice();
   const track = await buildTrack(scene, dragon.uni, fonts, slice);
 
-  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track, rows: [...street.rows, ...crowd.rows, ...lanterns, ...wires], traffic: crowd.traffic, mirrors, glow };
+  const rows = [...street.rows, ...crowd.rows, ...lanterns, ...wires];
+  const fill: World['fill'] = async (p, maxAniso, upload) => {
+    await upload(street.invite(p.guests));
+    rows.push(...(await crowd.fill(p, maxAniso, upload)));
+  };
+  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track, rows, traffic: crowd.traffic, fill, mirrors, glow };
 }

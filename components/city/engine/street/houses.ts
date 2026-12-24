@@ -204,16 +204,20 @@ const CLOTH: RGB[] = [[0.75, 0.07, 0.08], [0.05, 0.22, 0.55], [0.04, 0.38, 0.2],
 export async function buildHouses(scene: T.Scene, uni: Uni, fonts: Fonts, glow: Glow, list: House[], slice: Slice) {
   const r = mkRng(21), [CW, CH] = CELL, sheet = document.createElement('canvas');
   [sheet.width, sheet.height] = [CW * 4, CH * 3];
-  const g = sheet.getContext('2d');
-  const pictures = [...WALLS, ...INSIDE];
-  for (let i = 0; g && i < pictures.length; i++) {
+  const g = sheet.getContext('2d'), pictures = [...WALLS, ...INSIDE];
+  const paint = (i: number, people?: ImageBitmap) => {
+    if (!g) return;
     g.save();
     g.translate((i % 4) * CW, Math.floor(i / 4) * CH);
     g.beginPath();
     g.rect(0, 0, CW, CH);
     g.clip();
-    pictures[i](g, r, fonts);
+    g.clearRect(0, 0, CW, CH);
+    pictures[i](g, mkRng(70 + i), fonts, people);
     g.restore();
+  };
+  for (let i = 0; i < pictures.length; i++) {
+    paint(i);
     await slice();
   }
   const uShop = new T.CanvasTexture(sheet), mat = new T.ShaderMaterial({ uniforms: { ...uni, uShop: { value: uShop } }, vertexShader: VERT, fragmentShader: FRAG });
@@ -251,5 +255,11 @@ export async function buildHouses(scene: T.Scene, uni: Uni, fonts: Fonts, glow: 
   const thing = thingMaterial(uni), railM = new T.ShaderMaterial({ uniforms: uni, vertexShader: RAIL_VS, fragmentShader: RAIL_FS, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
   const rows = [new Row(vehicle(slab()), thing, slabs), new Row(vehicle(awning()), thing, cloth), new Row(vehicle(cooler()), thing, cool, 200), new Row(vehicle(tank()), thing, tanks), new Row(vehicle(stairs()), thing, heads), new Row(vehicle(plants()), thing, green, 170), new Row(vehicle(laundry()), thing, wash, 170), new Row(railGeometry(), railM, rails, 240)];
   rows.forEach((w) => scene.add(shines(w.mesh)));
-  return { thing, rows };
+  /** Lets cooks, shop assistants and guests in; gives back the picture that changed. */
+  const invite = (people: ImageBitmap) => {
+    INSIDE.forEach((_, i) => paint(WALLS.length + i, people));
+    uShop.needsUpdate = true;
+    return uShop;
+  };
+  return { thing, rows, invite };
 }

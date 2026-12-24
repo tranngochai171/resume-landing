@@ -14,8 +14,9 @@ import { endRace, readBest, startRace, type Best } from './raceMode';
 import type { Race } from './race';
 import { deadzone, tune } from './pure';
 import { applyAssets, fetchTextures, reserveAssetSlots, type AssetSlots } from './assets';
+import { fetchPeople } from './street/people';
 import { postMaterials, warmUp } from './warm';
-import { CANCELLED, slicer } from './yield';
+import { CANCELLED, slicer, yieldToMain } from './yield';
 import type { Fonts } from './textures';
 
 export type CityCallbacks = {
@@ -244,7 +245,7 @@ export class Engine {
     this.cam = cam;
     scene.add(cam);
     cam.updateMatrixWorld();
-    const textures = fetchTextures(r.capabilities.getMaxAnisotropy());
+    const aniso = r.capabilities.getMaxAnisotropy(), textures = fetchTextures(aniso), people = fetchPeople();
     // Build in short slices so the page (SKIP, keys) stays responsive and no task blocks the thread.
     // Every step checks for disposal: an unmount or fallback mid-build stops the build right there.
     const slice = slicer(SLICE_MS, { cancelled: () => this.dead });
@@ -298,6 +299,14 @@ export class Engine {
         if (this.dead) this.releaseAssets();
       })
       .catch((e) => console.warn('[city] assets', e));
+    const upload = async (t: T.Texture) => {
+      await yieldToMain();
+      if (this.dead) throw CANCELLED;
+      r.initTexture(t);
+    };
+    people
+      .then((p) => p && this.w.fill(p, aniso, upload))
+      .catch((e) => e !== CANCELLED && console.warn('[city] people', e));
     // Resizes during the build were ignored (see resize()); apply the current size once, then go live.
     this.running = true;
     this.resize();

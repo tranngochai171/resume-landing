@@ -22,7 +22,8 @@ export const SELLS: Record<string, RoomKind> = {
   'REACT.JS': 'tech', 'NEXT.JS': 'tech', STRIPE: 'tech', 'TOPY.DEV': 'tech',
 };
 
-type Draw = (g: CanvasRenderingContext2D, r: () => number, fonts: Fonts) => void;
+/** `people`: pictures of some, once they have arrived (guests.webp). */
+type Draw = (g: CanvasRenderingContext2D, r: () => number, fonts: Fonts, people?: ImageBitmap) => void;
 /** Size of one picture on the sheet. */
 export const CELL = [384, 256] as const;
 const [W, H] = CELL;
@@ -61,30 +62,13 @@ const text = (g: CanvasRenderingContext2D, fonts: Fonts, t: string, x: number, y
   g.fillStyle = c;
   g.fillText(t, x, y);
 };
-/** Somebody sitting or standing, cut off at the height y: `s` their height in pixels. */
-const body = (g: CanvasRenderingContext2D, r: () => number, x: number, y: number, s: number) => {
-  const skin = pick(r, ['#b97f58', '#a56d49', '#c99069']), shirt = pick(r, ['#d9d4c8', '#a83434', '#2b5590', '#b98529', '#2c7356', '#2c2a38', '#b0607f', '#6a7d8c']), hair = pick(r, ['#14100e', '#14100e', '#2a1a12']), turn = (r() - 0.5) * 0.05 * s;
-  const path = (c: string, p: number[][]) => {
-    g.fillStyle = c;
-    g.beginPath();
-    g.moveTo(x + p[0][0] * s, y - p[0][1] * s);
-    for (const q of p.slice(1)) g.bezierCurveTo(x + q[0] * s, y - q[1] * s, x + q[2] * s, y - q[3] * s, x + q[4] * s, y - q[5] * s);
-    g.fill();
-  };
-  if (r() < 0.4) path(hair, [[-0.09, 0.8], [-0.13, 0.6, -0.12, 0.45, -0.08, 0.42], [-0.02, 0.4, 0.04, 0.4, 0.08, 0.42], [0.12, 0.45, 0.13, 0.6, 0.09, 0.8]]);
-  // Arms, trunk with rounded shoulders, neck.
-  for (const d of [-1, 1]) path(skin, [[d * 0.15, 0.5], [d * 0.21, 0.4, d * 0.22, 0.25, d * 0.14, 0.18], [d * 0.1, 0.2, d * 0.14, 0.3, d * 0.11, 0.45]]);
-  path(shirt, [[-0.13, 0], [-0.15, 0.2, -0.17, 0.35, -0.17, 0.5], [-0.17, 0.6, -0.1, 0.63, 0, 0.64], [0.1, 0.63, 0.17, 0.6, 0.17, 0.5], [0.17, 0.35, 0.15, 0.2, 0.13, 0]]);
-  path('rgba(0,0,0,.16)', [[0.03, 0], [0.05, 0.2, 0.08, 0.4, 0.06, 0.62], [0.17, 0.6, 0.17, 0.5, 0.17, 0.4], [0.16, 0.3, 0.15, 0.1, 0.13, 0]]);
-  path(skin, [[-0.035, 0.6], [-0.03, 0.66, -0.03, 0.7, -0.03, 0.72], [0, 0.73, 0.03, 0.72, 0.035, 0.6]]);
-  g.fillStyle = skin;
-  g.beginPath();
-  g.ellipse(x + turn, y - s * 0.79, s * 0.068, s * 0.09, 0, 0, 7);
-  g.fill();
-  g.fillStyle = hair;
-  g.beginPath();
-  g.ellipse(x - turn * 0.6, y - s * 0.825, s * 0.076, s * 0.078, 0, 0, 7);
-  g.fill();
+/** Two cooks, two shop assistants and four guests at a table, side by side on one picture 1.9 m high (scripts/people/build.mjs). */
+const GUESTS = 8;
+/** One of them on the floor of the room, in true size: 2.5 m high and mostly some 5 m wide is what a picture shows. */
+const guest = (g: CanvasRenderingContext2D, people: ImageBitmap | undefined, i: number, x: number) => {
+  if (!people) return;
+  const w = people.width / GUESTS, h = (1.9 / 2.5) * H, wide = (w / people.height) * h * 0.72;
+  g.drawImage(people, i * w, 0, w, people.height, x - wide / 2, H - h, wide, h);
 };
 
 const PACKS = ['#e23b3b', '#f0b429', '#2f7fd6', '#38a860', '#f3efe6', '#e86aa6', '#7a4bc2', '#ef7d2d', '#48c0c8'];
@@ -196,12 +180,13 @@ export const WALLS: Draw[] = [
 
 /** What stands in the middle of a room, cut out: a kitchen counter, guests at tables, a glass counter, dummies. */
 export const INSIDE: Draw[] = [
-  (g, r) => {
-    for (let i = 0; i < 3; i++) body(g, r, 60 + i * 92 + r() * 24, 178, 168);
+  (g, r, _, people) => {
+    guest(g, people, 0, 262);
+    guest(g, people, 1, 182);
     // A tiled counter with a lit case of roast meat, a pot on the boil and stools before it.
-    box(g, '#5f8f8a', 20, 164, 262, 80);
+    box(g, '#5f8f8a', 20, 164, 262, 92);
     g.strokeStyle = 'rgba(235,245,240,.5)';
-    for (let x = 20; x < 280; x += 13) for (let y = 168; y < 240; y += 13) g.strokeRect(x, y, 13, 13);
+    for (let x = 20; x < 280; x += 13) for (let y = 168; y < 250; y += 13) g.strokeRect(x, y, 13, 13);
     box(g, '#c3ccd0', 14, 156, 274, 9);
     box(g, 'rgba(255,206,128,.95)', 34, 92, 128, 64);
     for (let i = 0; i < 7; i++) {
@@ -218,21 +203,22 @@ export const INSIDE: Draw[] = [
       box(g, '#8f1f1c', x - 11, 213, 22, 36);
     }
   },
-  (g, r) => {
-    for (let i = 0; i < 6; i++) body(g, r, 34 + i * 62 + r() * 14, 224, 138 + r() * 26);
+  (g, r, _, people) => {
     for (let i = 0; i < 3; i++) {
-      box(g, '#b7bec4', 22 + i * 126, 184, 92, 6);
-      box(g, '#5d646b', 64 + i * 126, 190, 6, 58);
-      for (let k = 0; k < 4; k++) box(g, k % 2 ? '#e9e4d8' : pick(r, ['#c9772c', '#6b3a1c', '#d8b98a']), 30 + i * 126 + k * 21, 173, 11, 11);
-    }
-    for (let i = 0; i < 6; i++) {
-      box(g, '#234f96', 20 + i * 62, 212, 28, 6);
-      box(g, '#183a70', 22 + i * 62, 218, 24, 34);
+      const x = 68 + i * 126;
+      for (const s of [-1, 1]) {
+        box(g, '#234f96', x + s * 42 - 14, 212, 28, 6);
+        box(g, '#183a70', x + s * 42 - 12, 218, 24, 38);
+        guest(g, people, (s < 0 ? 4 : 5) + (i % 2) * 2, x + s * 42);
+      }
+      box(g, '#b7bec4', x - 40, 184, 80, 6);
+      box(g, '#5d646b', x - 3, 190, 6, 66);
+      for (let k = 0; k < 3; k++) box(g, k % 2 ? '#e9e4d8' : pick(r, ['#c9772c', '#6b3a1c', '#d8b98a']), x - 30 + k * 24, 173, 11, 11);
     }
   },
-  (g, r) => {
-    body(g, r, 96, 180, 172);
-    body(g, r, 276, 180, 166);
+  (g, r, _, people) => {
+    guest(g, people, 2, 96);
+    guest(g, people, 3, 276);
     box(g, 'rgba(225,245,255,.95)', 0, 146, W, 8);
     box(g, 'rgba(170,215,240,.75)', 0, 154, W, 50);
     for (let i = 0; i < 22; i++) box(g, pick(r, ['#fff6cf', '#ffffff', '#ffe08a', '#bff1ff']), 8 + i * 17, 172 + r() * 22, 9, 6);

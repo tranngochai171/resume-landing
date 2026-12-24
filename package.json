@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:portrait": "node scripts/build-portrait.mjs",
-    "build:poster": "node scripts/build-poster.mjs"
+    "build:poster": "node scripts/build-poster.mjs",
+    "build:people": "node scripts/people/build.mjs"
   },
   "dependencies": {
     "@studio-freight/lenis": "^1.0.42",

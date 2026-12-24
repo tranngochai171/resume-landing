@@ -2,7 +2,7 @@ import * as T from 'three';
 import { mkRng } from '../pure';
 import { box, vehicle, type Part } from '../track';
 import type { RGB } from './light';
-import { limb } from './people';
+import { limb } from './things';
 
 // Things in front of the shops. Their front is -z; they stand on y = 0. White parts marked `paint` take the colour of the copy.
 const STEEL: RGB = [0.5, 0.52, 0.55], DARK: RGB = [0.03, 0.03, 0.035], WOOD: RGB = [0.24, 0.13, 0.07];

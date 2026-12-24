@@ -1,101 +1,169 @@
 import * as T from 'three';
-import { vehicle, type Part } from '../track';
+import { fetchModel, fetchPicture, type Model, type Upload } from '../models';
 import type { Uni } from '../world';
+import { shines } from './mirrors';
 import type { RGB } from './light';
-import { COPY, THING_FS } from './things';
+import { LIT, Row, type Copy } from './things';
 
-type V3 = [number, number, number];
-/** Which joint a piece hangs on: none, left and right leg, left and right arm. */
-type Limb = 0 | 1 | 2 | 3 | 4;
-type Piece = Part & { on?: Limb };
+/** What people.bin holds: every body as stretches of one index list, every recording as rows of one table of joints. scripts/people builds it. */
+type Cast = {
+  joints: number;
+  clips: Record<string, [row: number, frames: number, seconds: number, stride: number]>;
+  /** From close by, from further away, from afar. */
+  meshes: Record<string, [from: number, count: number][]>;
+  rows: number;
+};
+export type People = { cast: Model<Cast>; skins: ImageBitmap; guests: ImageBitmap };
 
-const SKIN: RGB = [0.46, 0.27, 0.17], HAIR: RGB = [0.02, 0.016, 0.014], SHOE: RGB = [0.05, 0.045, 0.05], STRAW: RGB = [0.62, 0.5, 0.3];
+/** Someone in the street: who they are and what they do, by their names in people.bin, and the colour of their clothes. */
+export type Person = {
+  who: string;
+  does: string;
+  at: [x: number, y: number, z: number];
+  turn?: number;
+  size?: number;
+  c: RGB;
+  /** A number of their own (0..1). Those who walk the same round share it, and with it their pace. */
+  k: number;
+  /** How far they have come on their round when the city starts. */
+  start?: number;
+  /** Wears a hat, or a mask on the road. */
+  hat?: boolean;
+};
 
-/** A rounded limb from a to b, r0 thick at a and r1 at b. */
-export function limb(a: V3, b: V3, r0: number, r1: number, sides = 7) {
-  const A = new T.Vector3(...a), d = new T.Vector3(...b).sub(A), len = d.length(), g = new T.CapsuleGeometry(1, len, 1, sides), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), k = Math.max(0, Math.min(1, y / len + 0.5)), r = r0 + (r1 - r0) * k, cap = y - Math.max(-len / 2, Math.min(len / 2, y));
-    p.setXYZ(i, p.getX(i) * r, y - cap + cap * r, p.getZ(i) * r);
+/** Walkers go up and down the pavement: how long the way is, and how wide they turn. */
+export const STROLL = 24, BEND = 0.4, ROUND = 2 * (STROLL + Math.PI * BEND);
+/** Up to where each make of a body is drawn. */
+const NEAR = 16, MID = 45, AFAR = 170;
+const CLIPS = 20;
+
+/** Everybody and everything the insides of the shops need of them, or nothing if some of it does not come. */
+export const fetchPeople = (): Promise<People | null> =>
+  Promise.all([fetchModel<Cast>('people.bin'), fetchPicture('people.webp', { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), fetchPicture('guests.webp')]).then(
+    ([cast, skins, guests]) => ({ cast, skins, guests }),
+    (e) => (console.warn('[city] people', e), null),
+  );
+
+/** Where a walker is on their round after `far` metres, how they are turned there (w), and how fast they go. */
+const PATH = `float pace(float k){return .95+.25*fract(k*7.);}
+vec4 stroll(float far){const float L=${STROLL}.,R=${BEND},H=3.14159265*R;float s=mod(far,2.*(L+H));
+ if(s<L)return vec4(R,0.,L*.5-s,0.);s-=L;if(s<H){float a=s/R;return vec4(R*cos(a),0.,-L*.5-R*sin(a),a);}s-=H;
+ if(s<L)return vec4(-R,0.,s-L*.5,3.14159265);s-=L;float a=s/R;return vec4(-R*cos(a),0.,L*.5+R*sin(a),3.14159265+a);}
+`;
+
+/** Everybody in the street: real bodies moved by real recordings, all worked out on the graphics card. */
+export class Crowd {
+  private uBones = { value: new T.DataTexture(new Float32Array(4), 1, 1, T.RGBAFormat, T.FloatType) as T.Texture };
+  private uSkins = { value: new T.DataTexture(new Uint8Array(4), 1, 1) as T.Texture };
+  private uClips = { value: Array.from({ length: CLIPS }, () => new T.Vector4(0, 1, 1, 0)) };
+  private body: T.ShaderMaterial;
+  private shade: T.ShaderMaterial;
+  private spot = new T.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2);
+
+  constructor(private scene: T.Scene, uni: Uni) {
+    this.body = new T.ShaderMaterial({
+      uniforms: { ...uni, uBones: this.uBones, uSkins: this.uSkins, uClips: this.uClips },
+      side: T.DoubleSide,
+      // iS: size, what they do and have, start of a walker's round, their own number. joint.w: what a point belongs to (scripts/people/build.mjs).
+      vertexShader: `uniform float uTime;uniform highp sampler2D uBones;uniform vec4 uClips[${CLIPS}];
+attribute vec4 iP;attribute vec4 iS;attribute vec4 iC;attribute vec4 joint;attribute vec4 weight;varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying vec4 vC;
+${PATH}
+vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+void pose(float row,vec3 p,vec3 n,float part,inout vec3 P,inout vec3 N){for(int i=0;i<3;i++){float w=weight[i]*part;if(w<=0.)continue;int c=int(joint[i])*2,r=int(row);vec4 q=texelFetch(uBones,ivec2(c,r),0);P+=w*(turn(q,p)+texelFetch(uBones,ivec2(c+1,r),0).xyz);N+=w*turn(q,n);}}
+void main(){float has=floor(iS.y/32.),of=joint.w;bool hat=mod(has,2.)>.5;vUv=uv;vC=vec4(iC.rgb,of);
+ vec4 clip=uClips[int(iS.y-has*32.)],at=vec4(0.);float t=uTime/clip.z+iS.w*17.;
+ // Their steps follow the ground they cover.
+ if(clip.w>0.){float far=uTime*pace(iS.w)+iS.z;t=far/(clip.w*iS.x);at=stroll(far);}
+ float f=fract(t)*clip.y,i=floor(f);vec3 p=position*2.-vec3(1.,0.,1.),P=vec3(0.),N=vec3(0.);
+ pose(clip.x+i,p,normal,1.-f+i,P,N);pose(clip.x+mod(i+1.,clip.y),p,normal,f-i,P,N);
+ // Under a hat no hair, and hats, masks and phones only for those who have one.
+ if(of>1.5&&of<4.5&&(of<2.5?hat:of<3.5?!hat:has<1.5))P=vec3(0.);
+ P*=iS.x*smoothstep(iC.w,iC.w*.88,cameraPosition.z-iP.z);float a=iP.w+at.w,c=cos(a),s=sin(a);
+ vN=vec3(c*N.x+s*N.z,N.y,c*N.z-s*N.x);vW=iP.xyz+at.xyz+vec3(c*P.x+s*P.z,P.y,c*P.z-s*P.x);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+      fragmentShader: `uniform sampler2D uSkins;varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying vec4 vC;
+${LIT}
+void main(){vec4 t=texture2D(uSkins,vUv);float of=vC.a;if((of<.5||of>1.5&&of<2.5)&&t.a<.5)discard;
+ // Cloth takes the colour of whoever wears it, a helmet one that goes with it.
+ bool shell=of>4.5;if(shell||of>.5&&of<1.5)t.rgb*=mix(shell?vC.brg:vC.rgb,vec3(1.),smoothstep(.82,.98,t.a));
+ vec3 c=lit(t.rgb,shell?.9:.12,vW,normalize(vN));if(of>3.5&&of<4.5)c+=t.rgb*t.rgb;gl_FragColor=vec4(haze(c,vW),1.);}`,
+    });
+    this.shade = new T.ShaderMaterial({
+      uniforms: uni,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `uniform float uTime;attribute vec4 iP;attribute vec4 iS;varying vec2 vUv;
+${PATH}
+void main(){vUv=uv*2.-1.;gl_Position=projectionMatrix*viewMatrix*vec4(iP.xyz+vec3(0.,.012,0.)+stroll(uTime*pace(iS.w)+iS.z).xyz+position,1.);}`,
+      fragmentShader: 'varying vec2 vUv;void main(){gl_FragColor=vec4(0.,0.,.01,.62*smoothstep(1.,.2,length(vUv)));}',
+    });
+    // Something to try the shaders on before the people have arrived.
+    const g = new T.BufferGeometry();
+    for (const [n, size] of [['position', 4], ['normal', 4], ['uv', 2], ['joint', 4], ['weight', 4]] as const) g.setAttribute(n, new T.BufferAttribute(new Uint8Array(3 * size), size, true));
+    g.setIndex([0, 1, 2]);
+    scene.add(new Row(g, this.body, []).mesh, new Row(this.spot, this.shade, []).mesh);
   }
-  return g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())).translate(A.x + d.x / 2, A.y + d.y / 2, A.z + d.z / 2);
+
+  /** Brings the people: `list` stay about where they are, `riders` travel. `upload` hands a picture to the graphics card, one at a time. */
+  async fill({ cast: { about: cast, list: read }, skins }: People, list: Person[], riders: Person[], maxAniso: number, upload: Upload) {
+    const points = {
+      position: new T.BufferAttribute(read(Uint16Array, 'position'), 4, true),
+      normal: new T.BufferAttribute(read(Int8Array, 'normal'), 4, true),
+      uv: new T.BufferAttribute(read(Uint16Array, 'uv'), 2, true),
+      joint: new T.BufferAttribute(read(Uint8Array, 'joint'), 4),
+      weight: new T.BufferAttribute(read(Uint8Array, 'weight'), 4, true),
+    }, index = new T.BufferAttribute(read(Uint16Array, 'index'), 1);
+    // Two pixels per joint: its turn, and its shift in thirds of a metre.
+    const bones = new T.DataTexture(Float32Array.from(read(Int16Array, 'bones'), (v, i) => (v / 32767) * (i % 8 < 4 ? 1 : 3)), cast.joints * 2, cast.rows, T.RGBAFormat, T.FloatType);
+    bones.needsUpdate = true;
+    const pictures = new T.Texture(skins);
+    pictures.flipY = false;
+    pictures.minFilter = T.LinearMipmapLinearFilter;
+    pictures.anisotropy = maxAniso;
+    pictures.needsUpdate = true;
+    await upload(pictures);
+    await upload(bones);
+    this.uBones.value.dispose();
+    this.uSkins.value.dispose();
+    this.uBones.value = bones;
+    this.uSkins.value = pictures;
+    const clips = Object.keys(cast.clips);
+    clips.forEach((n, i) => this.uClips.value[i].set(...cast.clips[n]));
+
+    const make = (who: string, level: number) => {
+      const g = new T.BufferGeometry();
+      for (const [n, a] of Object.entries(points)) g.setAttribute(n, a);
+      g.setIndex(index);
+      g.setDrawRange(...cast.meshes[who][level]);
+      return g;
+    };
+    const copy = ({ at, turn = 0, size = 1, c, k, does, start = 0, hat }: Person): Copy => ({ at, turn, size: [size, clips.indexOf(does) + 32 * (+!!hat + 2 * +does.endsWith('.phone')), start], c, k });
+    const put = <R extends Row>(r: R) => {
+      this.scene.add(shines(r.mesh, true));
+      return r;
+    };
+    const kinds = Object.keys(cast.meshes), rows = kinds.flatMap((who) => {
+      const copies = list.filter((p) => p.who === who).map(copy), row = (level: number, reach: number, skip: number, grow = false) => put(new Row(make(who, level), this.body, copies, reach, skip, grow));
+      const passed = row(1, -NEAR * 0.4, -AFAR * 0.4);
+      passed.mesh.layers.disable(0);
+      return [row(0, NEAR, 0), row(1, MID, NEAR), row(2, AFAR, MID, true), passed];
+    });
+    const shades = new Row(this.spot, this.shade, list.filter((p) => cast.clips[p.does][3]).map(copy), 60, 0, false);
+    this.scene.add(shades.mesh);
+
+    const crew = riders.map(copy), teams = kinds.flatMap((who) => {
+      const mine = crew.filter((_, i) => riders[i].who === who);
+      return mine.length ? [{ mine, makes: [0, 1, 2].map((level) => put(new Row(make(who, level), this.body, mine, 300))) }] : [];
+    });
+    return {
+      rows: [...rows, shades],
+      /** The riders in the order they were given: move them, then have them drawn as seen from `z`. */
+      crew,
+      ride(z: number, on: boolean) {
+        for (const { mine, makes } of teams) {
+          const near = (c: Copy) => { const d = Math.abs(c.at[2] - z); return d < NEAR ? 0 : d < MID ? 1 : 2; };
+          makes.forEach((r, level) => r.show(on ? mine.filter((c) => near(c) === level) : []));
+        }
+      },
+    };
+  }
 }
-const ball = (r: V3, x: number, y: number, z: number, q: number) => new T.SphereGeometry(1, q + 1, q - 1).scale(...r).translate(x, y, z);
-/** The conical hat, nón lá. */
-const hat = (y: number, z = 0): Part => ({ g: new T.ConeGeometry(0.25, 0.17, 12, 1, true).translate(0, y, z), c: STRAW, gloss: 0.1 });
-
-/** Someone facing -z, 1.68 tall, in shirt and trousers or in an áo dài. `q`: how many sides their limbs have. */
-function upright(dress: boolean, straw: boolean, q: number): Piece[] {
-  const legs = [-1, 1].flatMap((s): Piece[] => [
-    { g: limb([s * 0.085, 0.86, 0], [s * 0.09, 0.47, 0], 0.085, 0.062, q), c: dress ? [0.7, 0.68, 0.66] : [0.1, 0.11, 0.17], on: s < 0 ? 1 : 2, sign: !dress },
-    { g: limb([s * 0.09, 0.47, 0], [s * 0.09, 0.1, 0.01], 0.062, 0.045, q), c: dress ? [0.7, 0.68, 0.66] : [0.1, 0.11, 0.17], on: s < 0 ? 1 : 2, sign: !dress },
-    { g: ball([0.05, 0.045, 0.125], s * 0.09, 0.045, -0.04, q), c: SHOE, on: s < 0 ? 1 : 2 },
-  ]);
-  const arms = [-1, 1].flatMap((s): Piece[] => [
-    { g: limb([s * 0.185, 1.36, 0], [s * 0.225, 1.1, 0.015], 0.055, 0.045, q), c: [1, 1, 1], paint: true, on: s < 0 ? 3 : 4 },
-    { g: limb([s * 0.225, 1.1, 0.015], [s * 0.225, 0.86, -0.05], dress ? 0.042 : 0.038, 0.03, q), c: dress ? [1, 1, 1] : SKIN, paint: dress, on: s < 0 ? 3 : 4 },
-  ]);
-  const body: Piece[] = dress
-    ? [
-        { g: new T.LatheGeometry([[0.12, 0.42], [0.155, 0.7], [0.165, 0.88], [0.115, 1.08], [0.16, 1.3], [0.07, 1.44]].map(([x, y]) => new T.Vector2(x, y)), 10).scale(1.08, 1, 0.72), c: [1, 1, 1], paint: true, gloss: 0.35 },
-        { g: ball([0.045, 0.3, 0.02], 0, 1.26, 0.1, q), c: HAIR, gloss: 0.4 },
-      ]
-    : [{ g: limb([0, 0.92, 0], [0, 1.31, 0], 0.135, 0.165, q + 2).scale(1.12, 1, 0.74), c: [1, 1, 1], paint: true }];
-  return [
-    ...legs,
-    ...arms,
-    ...body,
-    { g: limb([0, 1.4, 0], [0, 1.5, 0], 0.05, 0.05, q), c: SKIN },
-    { g: ball([0.085, 0.115, 0.1], 0, 1.57, -0.005, q), c: SKIN },
-    ...(straw ? [hat(1.7)] : [{ g: ball([0.093, 0.1, 0.105], 0, 1.605, 0.018, q), c: HAIR, gloss: 0.4 }]),
-  ];
-}
-
-/** Someone sitting at height `h`, the hands at `hand`; `helmet` for the road, `q` as above. */
-export function seated(h: number, hand: V3, foot: V3, q: number, helmet = false): Piece[] {
-  const lean = helmet ? -0.06 : -0.09, chest: V3 = [0, h + 0.5, lean];
-  return [
-    ...[-1, 1].flatMap((s): Piece[] => [
-      { g: limb([s * 0.09, h + 0.07, 0.02], [s * 0.13, h + 0.06, -0.38], 0.085, 0.065, q), c: [0.1, 0.11, 0.17], sign: true },
-      { g: limb([s * 0.13, h + 0.06, -0.38], [s * foot[0], foot[1], foot[2]], 0.062, 0.045, q), c: [0.1, 0.11, 0.17], sign: true },
-      { g: ball([0.05, 0.045, 0.12], s * foot[0], foot[1] - 0.03, foot[2] - 0.05, q), c: SHOE },
-      { g: limb([s * 0.18, h + 0.47, lean], [s * 0.25, h + 0.26, (lean + hand[2]) / 2], 0.055, 0.045, q), c: [1, 1, 1], paint: true },
-      { g: limb([s * 0.25, h + 0.26, (lean + hand[2]) / 2], [s * hand[0], hand[1], hand[2]], 0.04, 0.03, q), c: SKIN },
-    ]),
-    { g: limb([0, h + 0.08, 0.02], chest, 0.14, 0.165, q + 2).scale(1.1, 1, 0.8), c: [1, 1, 1], paint: true },
-    { g: limb([0, h + 0.55, lean], [0, h + 0.64, lean], 0.05, 0.05, q), c: SKIN },
-    { g: ball([0.085, 0.115, 0.1], 0, h + 0.72, lean - 0.01, q), c: SKIN },
-    helmet ? { g: ball([0.125, 0.125, 0.145], 0, h + 0.77, lean + 0.01, q), c: [1, 1, 1], gloss: 0.9, paint: true } : { g: ball([0.093, 0.1, 0.105], 0, h + 0.755, lean + 0.015, q), c: HAIR, gloss: 0.4 },
-  ];
-}
-
-/** Joins the pieces of a body; `aJ` tells the shader which limb a point belongs to. */
-function figure(pieces: Piece[]) {
-  const g = vehicle(pieces), j: number[] = [];
-  for (const p of pieces) j.push(...new Array((p.g.index ?? p.g.attributes.position).count).fill(p.on ?? 0));
-  return g.setAttribute('aJ', new T.Float32BufferAttribute(j, 1));
-}
-
-export const figures = (q: number) => ({ walker: figure(upright(false, false, q)), lady: figure(upright(true, true, q)), sitter: figure(seated(0.42, [0.12, 0.72, -0.4], [0.14, 0.09, -0.36], q)) });
-
-/** How far a walker goes before turning round. */
-export const STROLL = 24;
-
-/** People: shirts in their own colour, trousers in one of a few, walking up and down when `walk` is set, else just breathing. */
-export const peopleMaterial = (uni: Uni, walk: boolean) =>
-  new T.ShaderMaterial({
-    uniforms: uni,
-    vertexShader: `uniform float uTime;${COPY}attribute vec4 aC;attribute vec4 aE;attribute float aJ;varying vec3 vW;varying vec3 vN;varying vec4 vC;varying vec3 vE;
-void tilt(inout vec3 p,inout vec3 n,float y,float a){float c=cos(a),s=sin(a);p.y-=y;p.yz=vec2(p.y*c-p.z*s,p.y*s+p.z*c);p.y+=y;n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);}
-void main(){vC=aC;vE=vec3(0.);float k=iS.w;if(vC.a>1.5){vC.rgb*=iC.rgb;vC.a-=2.;}if(aE.a>.5)vC.rgb=k<.3?vec3(.07,.09,.17):k<.55?vec3(.03,.03,.04):k<.75?vec3(.3,.26,.2):k<.9?vec3(.13,.14,.16):vec3(.35,.34,.36);
- vec3 p=position,n=normal;float go=0.,way=0.;
-${
-  walk
-    ? ` float s=mod(uTime*(.8+.55*fract(k*7.))+k*97.,${2 * STROLL}.),d=s<${STROLL}.?1.:-1.,ph=s*4.1;go=(s<${STROLL}.?s:${2 * STROLL}.-s)-${STROLL / 2}.;way=d;
- if(aJ>.5&&aJ<2.5){float o=aJ<1.5?1.:-1.;if(position.y<.47)tilt(p,n,.47,-.95*max(0.,cos(ph)*o));tilt(p,n,.86,.5*sin(ph)*o);}
- else if(aJ>2.5)tilt(p,n,1.36,(aJ<3.5?-.42:.42)*sin(ph));p.y+=.025*abs(cos(ph));p.x+=.012*sin(ph);`
-    : ` float t=uTime*.9+k*40.;p.x+=.018*sin(t)*p.y;p.z+=.012*sin(t*.7)*p.y;if(aJ>2.5)tilt(p,n,1.36,.12+.16*sin(t*.8+aJ*2.)*step(.4,fract(k*5.)));`
-}
- if(way>0.){p.xz=-p.xz;n.xz=-n.xz;}vN=turned(n);vW=placed(p)+vec3(0.,0.,go);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-    fragmentShader: THING_FS,
-  });

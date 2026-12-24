@@ -6,8 +6,7 @@ import { box, vehicle, type Part } from '../track';
 import type { Uni } from '../world';
 import { HAZE, STREET, type RGB } from './light';
 import { shines } from './mirrors';
-import { limb } from './people';
-import { COPY, Row, type Copy } from './things';
+import { COPY, limb, Row, type Copy } from './things';
 
 /** From one pole to the next. */
 const SPAN = 38;
