@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds the people of the city from Microsoft Rocketbox: public/models/people.bin (bodies and movements), people.webp (their
-// clothes and faces) and guests.webp (pictures of some of them for the insides of shops). Run with: pnpm build:people
+// clothes and faces), guests.webp (pictures of some of them for the insides of shops) and arms.bin and arms.webp (the rider's
+// arms, rider.mjs). Run with: pnpm build:people
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -11,6 +12,7 @@ import { i16, i8, pack, u16 } from './pack.mjs';
 import { blackHair, covered, dress, N, panel as silkPanel, plain, skin, straw, tga } from './paint.mjs';
 import { FINE, photo } from './photo.mjs';
 import { drape, J, loop, lower, ride } from './pose.mjs';
+import { rider } from './rider.mjs';
 import { avatar, picture, recording } from './sources.mjs';
 import { cover, cut, hat, helmet, mask, panel, PANELS, phone, under, widen } from './wear.mjs';
 
@@ -207,4 +209,6 @@ const shots = await Promise.all(GUESTS.map(async ({ who, does, c, turn }, i) => 
 }));
 await sharp({ create: { width: GUEST[0] * GUESTS.length, height: GUEST[1], channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(shots).webp({ quality: 82, alphaQuality: 85, effort: 6 }).toFile(path.join(OUT, 'guests.webp'));
 
-for (const f of ['people.bin', 'people.webp', 'guests.webp']) console.log(f, (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0), 'KB');
+// ---- The rider themselves ----
+await rider(OUT, bones.f.still);
+for (const f of ['people.bin', 'people.webp', 'guests.webp', 'arms.bin', 'arms.webp']) console.log(f, (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0), 'KB');

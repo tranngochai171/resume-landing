@@ -3,9 +3,9 @@
 The files in this folder are made by `pnpm build:people` (`scripts/people`) from the works below.
 They were cut, recoloured, combined and packed for the city; nobody named here has endorsed the result.
 
-## People: Microsoft Rocketbox
+## People and jacket: Microsoft Rocketbox
 
-`people.bin`, `people.webp` and `guests.webp`.
+`people.bin`, `people.webp` and `guests.webp`, and the sleeves in `arms.bin` and `arms.webp`.
 Bodies, faces, clothes and recorded movements are from the [Microsoft Rocketbox avatar library](https://github.com/microsoft/Microsoft-Rocketbox), commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`.
 
 MIT License
@@ -29,3 +29,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Hands: Hand Models for the Godot XR Tools
+
+The gloved hands in `arms.bin` and `arms.webp`.
+They are by DigitalN8m4r3 (Miodrag Sejic), from [Godot XR Tools](https://github.com/GodotVR/godot-xr-tools), commit `6c6189bdfcdf855052ef1aeb9f3e0ec4c7a7eb60`, in the folder `addons/godot-xr-tools/hands`.
+Their author has given them to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

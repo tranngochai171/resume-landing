@@ -1,8 +1,7 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bareArms, type ArmMesh } from './arms';
 import { mergeStatic } from './merge';
 import { gearOf, kmh, rpmOf } from './pure';
-import { cap, ell, sculpt, smin, type P3 as Point } from './sculpt';
 import type { Glow } from './street/light';
 import type { Mirrors } from './street/mirrors';
 import type { Fonts } from './textures';
@@ -14,8 +13,9 @@ export type Cockpit = {
   nC: T.MeshBasicMaterial;
   chevM: T.MeshBasicMaterial;
   chevTex: T.CanvasTexture;
-  /** Handlebar, levers and the rider's hands: they turn with the steering. */
+  /** Handlebar, levers and the rider's arms: they turn with the steering. */
   bars: T.Group;
+  arms: ArmMesh;
   /** Light of the street from the left and from the right. */
   lamps: T.PointLight[];
   /** Smoothed boost 0..1. */
@@ -26,32 +26,7 @@ export type Cockpit = {
 
 type P3 = number[];
 
-/** A gloved left hand closed around a grip that runs along x through the origin; the wrist is at +z, the thumb at +x. */
-async function hand(slice: Slice) {
-  const fingers = [-0.034, -0.0115, 0.0115, 0.033].map((k, i) => {
-    const out = i === 0 ? 0.92 : 1, joints: Point[] = [[k * 0.94, 0.036, -0.002], [k, 0.026, -0.036 * out], [k, -0.008, -0.045 * out], [k, -0.029, -0.022]];
-    return { r: i === 0 ? 0.0095 : 0.0112, joints, knuckle: [k * 0.94, 0.038, -0.002] as Point };
-  });
-  const f = (x: number, y: number, z: number) => {
-    // Back of the hand, the ball of the thumb, the cuff of the glove.
-    let d = smin(ell(x, y, z, [0, 0.026, 0.03], [0.046, 0.019, 0.046]), ell(x, y, z, [0.012, 0.006, 0.052], [0.034, 0.024, 0.034]), 0.02);
-    for (const { r, joints, knuckle } of fingers) {
-      let g = ell(x, y, z, knuckle, [0.0115, 0.0095, 0.0125]);
-      for (let j = 0; j < 3; j++) g = smin(g, cap(x, y, z, joints[j], joints[j + 1], r - j * 0.0006, r - j * 0.0006 - 0.0004), 0.004);
-      d = smin(d, g, 0.007);
-    }
-    d = smin(d, smin(cap(x, y, z, [0.034, 0.004, 0.04], [0.052, -0.006, 0.004], 0.0135, 0.0118), cap(x, y, z, [0.052, -0.006, 0.004], [0.036, -0.026, -0.018], 0.0118, 0.0105), 0.006), 0.01);
-    const cuff = cap(x, y, z, [0, 0.012, 0.07], [-0.012, 0.0, 0.13], 0.034, 0.043);
-    return Math.min(smin(d, cuff, 0.012), cap(x, y, z, [-0.012, 0.0, 0.122], [-0.013, -0.001, 0.13], 0.0465, 0.0465));
-  };
-  const g = await sculpt(f, [-0.07, -0.06, -0.07], [0.08, 0.065, 0.185], 0.0062, slice), a = g.attributes.aA, c = new Float32Array(a.count * 3);
-  for (let i = 0; i < a.count; i++) c.fill(0.25 + 0.75 * a.getX(i), i * 3, i * 3 + 3);
-  g.deleteAttribute('aA');
-  g.setAttribute('color', new T.BufferAttribute(c, 3));
-  return g;
-}
-
-/** First-person sport bike: bonnet with neon piping, instrument pod, smoked screen, clip-on bars with the rider's hands, mirrors that show the street behind. */
+/** First-person sport bike: bonnet with neon piping, instrument pod, smoked screen, clip-on bars, mirrors that show the street behind. */
 export async function buildCockpit(cam: T.PerspectiveCamera, rear: Mirrors['uni'], slice: Slice): Promise<Cockpit> {
   const ck = new T.Group();
   ck.visible = false;
@@ -107,21 +82,6 @@ export async function buildCockpit(cam: T.PerspectiveCamera, rear: Mirrors['uni'
     const o = new T.Mesh(g, mat);
     ck.add(o);
     return o;
-  };
-  /** The skin of something round: `f` gives the point for u (once round) and v (along). */
-  const tubeOf = (nu: number, nv: number, f: (u: number, v: number) => P3) => {
-    const P: number[] = [], I: number[] = [];
-    for (let j = 0; j <= nv; j++) for (let i = 0; i < nu; i++) P.push(...f(i / nu, j / nv));
-    for (let j = 0; j < nv; j++)
-      for (let i = 0; i < nu; i++) {
-        const a = j * nu + i, b = j * nu + ((i + 1) % nu);
-        I.push(a, a + nu, b, b, a + nu, b + nu);
-      }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
-    g.setIndex(I);
-    g.computeVertexNormals();
-    return g;
   };
   const range = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 
@@ -200,54 +160,27 @@ export async function buildCockpit(cam: T.PerspectiveCamera, rear: Mirrors['uni'
 
   // Handlebar: a tube rising from the yoke, rubber grips, switches, levers and, on the right, the brake fluid.
   const alu = new T.MeshStandardMaterial({ color: 0x9aa3b4, metalness: 1, roughness: 0.3 });
-  const leather = new T.MeshStandardMaterial({ color: 0x211e28, metalness: 0, roughness: 0.5, vertexColors: true });
-  const palm = await hand(slice), skins: T.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
     const at = (x: number, y = 0, z = 0): P3 => [s * (0.4 + x), -0.375 - x * 0.12 + y, -0.9 + x * 0.45 + z];
-    tube([[0, -0.452, -0.955], [s * 0.12, -0.45, -0.957], [s * 0.21, -0.42, -0.957], [s * 0.27, -0.372, -0.952], at(-0.08), at(0.03), at(0.13)], 0.0125, black, bars, 10);
-    rod(at(-0.075), at(0.105), 0.0185, rubber, bars);
-    for (let k = 0; k < 9; k++) rod(at(-0.066 + k * 0.02), at(-0.061 + k * 0.02), 0.0202, rubber, bars);
-    rod(at(0.105), at(0.14), 0.0195, alu, bars, 0.015);
-    rod(at(0.112), at(0.118), 0.0205, s < 0 ? nP : nC, bars);
+    tube([[0, -0.452, -0.955], [s * 0.12, -0.45, -0.957], [s * 0.21, -0.42, -0.957], [s * 0.27, -0.372, -0.952], at(-0.08), at(0.03), at(0.1)], 0.0125, black, bars, 10);
+    // As long and as thick as real ones: the hands are closed round them (scripts/people/rider.mjs).
+    rod(at(-0.042), at(0.082), 0.0165, rubber, bars);
+    for (let k = 0; k < 6; k++) rod(at(-0.036 + k * 0.02), at(-0.031 + k * 0.02), 0.0178, rubber, bars);
+    rod(at(0.082), at(0.112), 0.0175, alu, bars, 0.014);
+    rod(at(0.087), at(0.093), 0.0187, s < 0 ? nP : nC, bars);
     // The switches of the thumb.
     const box = (w: number, h: number, d: number, mat: T.Material, p: P3) => (put(new T.BoxGeometry(w, h, d), mat, p[0], p[1], p[2], bars).rotation.y = -s * 0.42);
-    box(0.046, 0.04, 0.044, black, at(-0.104));
-    box(0.014, 0.007, 0.012, s < 0 ? nC : nP, at(-0.112, 0.022));
-    box(0.014, 0.008, 0.01, gold, at(-0.092, 0.022, 0.006));
+    box(0.046, 0.04, 0.044, black, at(-0.071));
+    box(0.014, 0.007, 0.012, s < 0 ? nC : nP, at(-0.079, 0.022));
+    box(0.014, 0.008, 0.01, gold, at(-0.059, 0.022, 0.006));
     // Lever, folded tip outwards.
-    rod(at(-0.1, 0.004, -0.03), at(-0.075, 0.006, -0.062), 0.0095, black, bars);
-    tube([at(-0.078, 0.006, -0.062), at(-0.03, 0.004, -0.07), at(0.04, -0.002, -0.066), at(0.1, -0.002, -0.056), at(0.112, -0.002, -0.054)], 0.0062, s < 0 ? alu : gold, bars, 8);
-    const tip = at(0.113, -0.002, -0.054);
+    rod(at(-0.067, 0.004, -0.03), at(-0.046, 0.006, -0.058), 0.0095, black, bars);
+    tube([at(-0.05, 0.006, -0.058), at(-0.01, 0.004, -0.066), at(0.045, -0.001, -0.062), at(0.09, -0.002, -0.052), at(0.1, -0.002, -0.05)], 0.0062, s < 0 ? alu : gold, bars, 8);
+    const tip = at(0.101, -0.002, -0.05);
     put(new T.SphereGeometry(0.0085, 10, 8), s < 0 ? alu : gold, tip[0], tip[1], tip[2], bars);
-    // The rider: hand, sleeve with a lit seam, armour over the knuckles. Drawn as a left arm, turned round for the right.
-    const arm = new T.Matrix4().compose(V(at(0.018, 0.001)), new T.Quaternion().setFromEuler(new T.Euler(-0.08, -s * 0.4, s * 0.16, 'YXZ')), new T.Vector3(1, 1, 1));
-    const wear = (g: T.BufferGeometry) => {
-      if (s > 0) {
-        g.scale(-1, 1, 1);
-        const ix = g.index!;
-        for (let k = 0; k < ix.count; k += 3) {
-          const b = ix.getX(k + 1);
-          ix.setX(k + 1, ix.getX(k + 2));
-          ix.setX(k + 2, b);
-        }
-      }
-      return g.applyMatrix4(arm);
-    };
-    // The sleeve hangs from the wrist down to the elbow, with a few folds in it.
-    const sleeve = tubeOf(24, 14, (u, v) => {
-      const a = u * Math.PI * 2, r = (0.037 + 0.03 * v) * (1 + 0.035 * Math.sin(v * 24 + Math.sin(a) * 1.5) + 0.02 * Math.sin(v * 11 + a));
-      return [-0.013 - 0.05 * v + Math.cos(a) * r, -0.004 - 0.2 * v + Math.sin(a) * r, 0.118 + 0.32 * v];
-    });
-    sleeve.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: sleeve.attributes.position.count * 3 }, (_, i) => [0.55, 0.62, 1][i % 3]), 3));
-    skins.push(wear(palm.clone().scale(1.12, 1.12, 1.12)), wear(sleeve));
-    bars.add(new T.Mesh(wear(new T.TubeGeometry(new T.CatmullRomCurve3([[-0.015, 0.0385, 0.125], [-0.03, 0.02, 0.2], [-0.045, -0.035, 0.3], [-0.062, -0.12, 0.43]].map(V)), 12, 0.0022, 5)), s < 0 ? nP : nC));
-    // Armour over the knuckles and the back of the hand, a strap round the wrist.
-    bars.add(new T.Mesh(wear(new T.SphereGeometry(1, 16, 8).scale(0.045, 0.0085, 0.017).translate(0, 0.047, 0.002)), dark));
-    for (const x of [-0.025, 0, 0.025]) bars.add(new T.Mesh(wear(new T.SphereGeometry(1, 8, 6).scale(0.0075, 0.005, 0.024).translate(x, 0.0505 - x * x * 6, 0.044)), black));
-    bars.add(new T.Mesh(wear(new T.TorusGeometry(0.041, 0.0055, 6, 24).scale(1.02, 0.94, 1.6).translate(-0.004, 0.0085, 0.098)), black));
-    bars.add(new T.Mesh(wear(new T.BoxGeometry(0.018, 0.004, 0.012).translate(0.006, 0.0515, 0.098)), s < 0 ? nC : nP));
   }
-  bars.add(new T.Mesh(mergeGeometries(skins), leather));
+  const arms = bareArms();
+  bars.add(arms);
   rod([0.27, -0.372, -0.952], [0.272, -0.335, -0.965], 0.006, black, bars);
   rod([0.272, -0.338, -0.965], [0.272, -0.298, -0.965], 0.0205, new T.MeshStandardMaterial({ color: 0x8f6d25, metalness: 0.1, roughness: 0.25 }), bars);
   rod([0.272, -0.298, -0.965], [0.272, -0.289, -0.965], 0.0225, black, bars);
@@ -314,7 +247,7 @@ void main(){vec2 q=vUv*2.-1.;vec3 dim=mix(vec3(.05,.02,.07),vec3(.012,.01,.022),
   await mergeStatic(bars, [], slice);
   await mergeStatic(ck, [bars], slice);
   cam.add(ck);
-  return { ck, nP, nC, chevM, chevTex, bars, lamps, bz: 0, dashG, dashTex };
+  return { ck, nP, nC, chevM, chevTex, bars, arms, lamps, bz: 0, dashG, dashTex };
 }
 
 const NEON = [new T.Color(0.75, 0.14, 0.44), new T.Color(0.1, 0.52, 0.66)], passing = new T.Color();

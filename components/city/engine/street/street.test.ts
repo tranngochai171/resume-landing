@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fetchArms } from '../arms';
 import { isLamp, nearGate, onSquare, OPEN } from '../gates/plan';
 import { readModel } from '../models';
 import { laneLimit } from '../pure';
@@ -66,7 +67,7 @@ describe('Glow', () => {
 });
 
 describe('the models', () => {
-  it.each([['people.bin', 4]])('%s: every triangle has its points', (name, size) => {
+  it.each([['people.bin', 4], ['arms.bin', 4]])('%s: every triangle has its points', (name, size) => {
     const { list } = model(name), points = list(Int8Array, 'normal').length / size, index = list(Uint16Array, 'index');
     expect(index.length % 3).toBe(0);
     expect(index.reduce((a, b) => Math.max(a, b), 0)).toBe(points - 1);
@@ -98,17 +99,18 @@ describe('the models', () => {
       vi.stubGlobal('fetch', async (url: string) => fn(url));
       vi.stubGlobal('createImageBitmap', async () => ({}));
       vi.spyOn(console, 'warn').mockImplementation(() => {});
-      return fetchPeople();
+      return Promise.all([fetchPeople(), fetchArms()]);
     };
     afterEach(() => (vi.unstubAllGlobals(), vi.restoreAllMocks()));
 
     it('arrive in one piece', async () => {
-      const people = await answer((url) => new Response(readFileSync(`public${url}`)));
+      const [people, arms] = await answer((url) => new Response(readFileSync(`public${url}`)));
       expect(people!.cast.about).toEqual(cast.about);
+      expect(arms!.model.about.sleeves).toBeGreaterThan(0);
     });
 
     it.each([['missing', '', 404], ['broken', '<html>', 200]])('are done without when %s', async (_, body, status) => {
-      expect(await answer(() => new Response(body, { status }))).toBeNull();
+      expect(await answer(() => new Response(body, { status }))).toEqual([null, null]);
     });
   });
 });
