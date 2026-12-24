@@ -138,4 +138,12 @@ test.describe('TOPY.OS page', () => {
     await expect(term.getByRole('log')).toHaveAttribute('aria-live', 'polite');
     await expect(term).toContainText('impact:');
   });
+
+  test('a shared link shows the name, the role and a real picture', async ({ page, request }) => {
+    await page.goto('/os/', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/^Tran Ngoc Hai.*Senior Fullstack Developer/);
+    const picture = new URL((await page.locator('meta[property="og:image"]').getAttribute('content'))!).pathname;
+    expect(picture).toBe('/og-os.jpg');
+    expect((await request.get(picture)).status()).toBe(200);
+  });
 });
