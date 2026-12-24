@@ -160,7 +160,7 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
   return (
     <section id="breach" className="os-section">
       <div className="os-wrap">
-        <div className="os-eyebrow" data-reveal>[ 06 // BREACH ]</div>
+        <div className="os-eyebrow" data-reveal>[ 07 // BREACH ]</div>
         <h2 className="os-h2" data-reveal data-scramble data-text="BREACH PROTOCOL">BREACH PROTOCOL</h2>
         <p className="os-p" data-reveal style={{ maxWidth: 660, marginBottom: 26 }}>
           Bored of scrolling? Breach the node. Pick a code — your next pick locks to its <span className="c">column</span>, then its <span className="p">row</span>. Line the daemon up in your buffer before the trace catches you.{' '}

@@ -7,7 +7,8 @@ import { BootLoader, type BootHandle } from './BootLoader';
 import { CyberTerminal } from './CyberTerminal';
 import { BreachSection, type BreachHandle } from './BreachSection';
 import { scramble } from './scramble';
-import { CAREER_START_YEAR, capitalize, yearsInWords } from '@/lib/experience';
+import { AI_TOOLS, EMAIL, FACTS, GATES, GITHUB, JOBS, LINKEDIN, RESUME, STACK, WORK } from './resume';
+import { CAREER_START_YEAR } from '@/lib/experience';
 import { useYearsOfExperience } from '@/hooks/useYearsOfExperience';
 import './os.css';
 
@@ -17,94 +18,6 @@ const chakra = Chakra_Petch({ subsets: ['latin'], weight: ['400', '500', '600', 
 // widths mean nav, chips and buttons do not reflow when the webfont swaps in (layout shift).
 const cyberMono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '700'], variable: '--font-cyber-mono', display: 'swap', preload: false, adjustFontFallback: false, fallback: ['TOPY Mono Fallback', 'monospace'] });
 
-const EMAIL = 'tranngochai171@gmail.com';
-const RESUME = '/resume/Topy_Tran_Resume_2026_AI_Workflows.pdf';
-
-type Accent = 'pink' | 'cyan';
-
-const WORK = [
-  {
-    file: 'FILE://DALMORE.dossier', cat: 'FINTECH · SEC-REGULATED', status: '● SHIPPED', accent: 'pink' as Accent,
-    img: '/images/work/dalmore-desktop.webp', num: '01', title: 'Dalmore Group',
-    role: 'Frontend Developer · Adroit Technology Solutions', loc: '— Los Angeles, CA · 2024 – Feb 2026',
-    bullets: [
-      '3 interconnected portals (Investor, Issuer, Compliance) under SEC regs — Reg A, CF, D',
-      'KYC/AML/Sanctions via Persona with role-based access + audit trails',
-      'Multi-channel payments: Stripe, Plaid, ACH, Wire — primary + secondary markets',
-    ],
-    tags: ['React 18', 'TypeScript', 'Vite', 'Tailwind', 'Radix', 'Shadcn', 'TanStack Query', 'Zustand'],
-    panel: {
-      brief: 'A securities platform for a FINRA-registered broker-dealer running Reg A+, Reg CF and Reg D offerings across primary and secondary markets.',
-      built: 'Three role-separated portals — investor, issuer and compliance — with Persona-driven KYC/AML and sanctions screening, granular role-based access and end-to-end audit trails. Wired multi-rail payments through Stripe, Plaid, ACH and wire.',
-      impact: 'A fully auditable investing flow shipped under live SEC constraints — built in lockstep with compliance and C-suite on every release.',
-    },
-  },
-  {
-    file: 'FILE://PINNED-GOLF.dossier', cat: 'GOLF TECH · SOCIAL + GPS', status: '● LIVE', accent: 'cyan' as Accent,
-    img: '/images/work/pinnedgolf-desktop.webp', num: '02', title: 'Pinned Golf',
-    role: 'Software Developer · Insomnia Club', loc: '— Remote · 2026 – Present',
-    bullets: [
-      'Owned the social layer front-to-back — Flutter app + Ruby on Rails API',
-      'Instagram-style asymmetric follows: follow / accept / reject, add friends to a round, instant-mutual befriend of co-players',
-      'Course-ratings system with corrected aggregate averages + QA remediation',
-    ],
-    tags: ['Flutter', 'Dart', 'Ruby on Rails', 'REST', 'PostgreSQL'],
-    panel: {
-      brief: 'The companion app for Pinned’s Caddie GPS hardware — a digital caddie that maps courses, ranges distances, keeps score and connects golfers. Live on Google Play.',
-      built: 'Owned the social/community layer end-to-end across the Flutter client and Rails server: pivoted friends to an Instagram-style asymmetric follow graph (follow / accept / reject), built the friends + community and game-set-up experience, added players to a round with instant-mutual befriend of co-players, and shipped a course-ratings system.',
-      impact: 'Turned a solo scorekeeping app into a social one — golfers now follow each other, build rounds together, and rate the courses they play.',
-    },
-  },
-  {
-    file: 'FILE://NESTWELL.dossier', cat: 'HEALTHTECH · 0→1 BUILD', status: '● LIVE', accent: 'cyan' as Accent,
-    img: '/images/work/nestwell-desktop.webp', num: '03', title: 'Nestwell',
-    role: 'Software Developer · Insomnia Club', loc: '— Pompano Beach, FL · 2024 – Present',
-    bullets: [
-      'Built from scratch with Next.js 14 App Router + tRPC + Supabase',
-      'Config-driven quiz engine, environmental scoring, PDF reports, SimpleLab marketplace',
-      '600+ Vitest tests, Playwright E2E, RLS across 16 tables / 20+ migrations',
-    ],
-    tags: ['Next.js 14', 'tRPC', 'Supabase', 'Stripe', 'Tailwind', 'Vitest', 'Playwright'],
-    panel: {
-      brief: 'A HealthTech product taken from blank repo to production — environmental-health assessments with integrated lab ordering.',
-      built: 'Next.js 14 App Router + tRPC + Supabase. A config-driven quiz engine, environmental scoring, generated PDF reports, and a SimpleLab test marketplace with Stripe checkout.',
-      impact: '600+ Vitest tests and Playwright E2E, with row-level security across 16 tables and 20+ migrations — shipped reliably and still live.',
-    },
-  },
-  {
-    file: 'FILE://ZELIGATE.dossier', cat: 'AI · HR-TECH', status: '● SHIPPED', accent: 'pink' as Accent,
-    img: '/images/work/zeligate-desktop.webp', num: '04', title: 'Zeligate',
-    role: 'Frontend Developer · Freelance', loc: '— Gold Coast, QLD · 2024 – 2025',
-    bullets: [
-      'AI candidate shortlisting + ranking with 60s highlight reels',
-      'ATS connectivity to 50+ platforms — Greenhouse, Workday, BambooHR',
-      'Timezone-aware scheduling reducing coordinator overhead',
-    ],
-    tags: ['React', 'Next.js', 'TypeScript'],
-    panel: {
-      brief: 'An AI recruitment platform that shortlists and ranks candidates for high-volume hiring teams.',
-      built: 'Candidate shortlisting with AI ranking and 60-second highlight reels, ATS connectivity to 50+ platforms (Greenhouse, Workday, BambooHR), and timezone-aware interview scheduling.',
-      impact: 'Cut coordinator overhead and accelerated screening for recruiters working through high applicant volume.',
-    },
-  },
-  {
-    file: 'FILE://TRAILER2YOU.dossier', cat: 'ECOMMERCE · MARKETPLACE', status: '● SHIPPED', accent: 'cyan' as Accent,
-    img: '/images/work/trailer2you-desktop.webp', num: '05', title: 'Trailer2you',
-    role: 'Fullstack Developer · Spritely Apps', loc: '— Robina, QLD · 2022 – 2024',
-    bullets: [
-      '70% hands-on lead on customer + admin portals, bi-weekly releases for 2+ years',
-      'Stripe booking payments, deposits, damage protection add-ons',
-      'Mentored junior devs, reduced PR turnaround significantly',
-    ],
-    tags: ['React', 'Next.js', 'MUI', 'Node.js', 'Azure DevOps'],
-    panel: {
-      brief: 'A two-sided trailer-rental marketplace with separate customer and admin experiences.',
-      built: '70% hands-on lead across customer and admin portals on a bi-weekly release cadence for 2+ years. Stripe booking payments, deposits and damage-protection add-ons.',
-      impact: 'Mentored junior developers and cut PR turnaround, keeping a production marketplace shipping steadily.',
-    },
-  },
-];
-
 // Years shipping is prepended in render (it follows the current year).
 const STATS = [
   { n: 7, suffix: '', label: 'COMPANIES' },
@@ -112,30 +25,12 @@ const STATS = [
   { n: 600, suffix: 'c', label: 'TESTS WRITTEN' },
 ];
 
-const RAIL = [
-  { id: 'top', num: '00' }, { id: 'about', num: '01' }, { id: 'work', num: '02' },
-  { id: 'ledger', num: '03' }, { id: 'stack', num: '04' }, { id: 'terminal', num: '05' }, { id: 'breach', num: '06' }, { id: 'contact', num: '07' },
-];
+const RAIL = ['top', 'about', 'work', 'ledger', 'stack', 'workflow', 'terminal', 'breach', 'contact']
+  .map((id, i) => ({ id, num: String(i).padStart(2, '0') }));
 
-const LEDGER: { period: string; role: string; org: string; place: string; accent: Accent }[] = [
-  { period: '2024 — Present', role: 'Software Developer', org: 'Insomnia Club', place: '· Pompano Beach (Remote)', accent: 'pink' },
-  { period: '2024 — Feb 2026', role: 'Frontend Developer', org: 'Adroit Technology Solutions', place: '· LA (Remote)', accent: 'pink' },
-  { period: '2024 — 2025', role: 'Frontend Developer', org: 'Zeligate', place: '· Gold Coast (Remote)', accent: 'pink' },
-  { period: '2022 — 2024', role: 'Fullstack Developer', org: 'Spritely Apps', place: '· Robina (Remote)', accent: 'pink' },
-  { period: '2021 — 2022', role: 'Software Developer', org: 'RocketCart', place: '· Garden Grove (Remote)', accent: 'cyan' },
-  { period: '2021', role: 'Frontend Developer', org: 'Kodebaze', place: '· Copenhagen (Remote)', accent: 'cyan' },
-  { period: '2020 — 2021', role: 'Frontend Web Developer', org: 'CyberLogitec', place: '· Singapore (On-site)', accent: 'cyan' },
-];
-
-const STACK: { label: string; accent: Accent; items: string[] }[] = [
-  { label: '▌FRONTEND', accent: 'pink', items: ['React 18', 'Next.js', 'TypeScript', 'Tailwind', 'Shadcn/ui', 'Radix', 'MUI', 'Ant Design'] },
-  { label: '▌MOBILE', accent: 'cyan', items: ['Flutter', 'Dart'] },
-  { label: '▌BACKEND', accent: 'pink', items: ['NestJS', 'Node.js', 'Ruby on Rails', 'tRPC', 'GraphQL', 'REST', 'Express', 'PostgreSQL'] },
-  { label: '▌PAYMENTS', accent: 'cyan', items: ['Stripe', 'Plaid', 'Persona KYC/AML', 'BoldSign'] },
-  { label: '▌STATE', accent: 'pink', items: ['TanStack Query', 'Zustand', 'Jotai', 'Redux Toolkit', 'RHF', 'Zod'] },
-  { label: '▌CLOUD', accent: 'cyan', items: ['AWS', 'Supabase', 'Vercel', 'Azure DevOps', 'Docker'] },
-  { label: '▌TESTING', accent: 'pink', items: ['Vitest', 'Playwright', 'RTL'] },
-];
+/** The sections people look for first: in the header on wide screens, at the foot of the first screen on narrow ones. */
+const NAV_LINKS = [['work', 'Work'], ['about', 'About'], ['ledger', 'Experience'], ['stack', 'Stack']]
+  .map(([id, label]) => <a key={id} href={`#${id}`} className="os-nav-link">{label}</a>);
 
 export function CyberHome() {
   const years = useYearsOfExperience();
@@ -147,7 +42,7 @@ export function CyberHome() {
   const bootRef = useRef<BootHandle>(null);
   const [booted, setBooted] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [openPanels, setOpenPanels] = useState<Record<number, boolean>>({});
+  const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
   const [sfxOn, setSfxOn] = useState(false);
   const [override, setOverride] = useState(false);
   const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -450,7 +345,7 @@ export function CyberHome() {
   const reboot = () => { sfx('click'); bootRef.current?.replay(); };
   // terminal `breach` scrolls to the section (openId), then we initiate once it's in view
   const triggerBreach = useCallback(() => { window.setTimeout(() => breachRef.current?.start(), 750); }, []);
-  const togglePanel = (i: number) => { sfx(openPanels[i] ? 'click' : 'open'); setOpenPanels((p) => ({ ...p, [i]: !p[i] })); };
+  const togglePanel = (slug: string) => { sfx(openPanels[slug] ? 'click' : 'open'); setOpenPanels((p) => ({ ...p, [slug]: !p[slug] })); };
 
   return (
     <div className={`os ${chakra.variable} ${cyberMono.variable}`} ref={rootRef}>
@@ -476,18 +371,11 @@ export function CyberHome() {
       <nav className="os-nav">
         <a href="#top" className="os-nav-brand"><span className="t">T//</span><span className="nm">TOPY.OS</span></a>
         <div className="os-nav-right">
-          <span className="os-nav-links">
-            <a href="#work" className="os-nav-link">Work</a>
-            <a href="#about" className="os-nav-link">About</a>
-            <a href="#ledger" className="os-nav-link">Ledger</a>
-            <a href="#stack" className="os-nav-link">Stack</a>
-          </span>
+          <span className="os-nav-links">{NAV_LINKS}</span>
           <button type="button" className={`os-sound${sfxOn ? ' on' : ''}`} title="Toggle sound FX" aria-pressed={sfxOn} onClick={toggleSound}>
             <span className="ic">{sfxOn ? '♫' : '♪'}</span> <span className="lbl">{sfxOn ? 'SFX On' : 'SFX Off'}</span>
           </button>
-          <button type="button" className="os-reboot" title="Replay boot sequence" onClick={reboot}>
-            <span className="ic">⟳</span> Reboot
-          </button>
+          <a href={RESUME} target="_blank" rel="noopener noreferrer" className="os-nav-resume">Résumé ↗</a>
           <a href="#contact" className="os-cta">Get in Touch</a>
         </div>
       </nav>
@@ -503,30 +391,37 @@ export function CyberHome() {
             <div className="os-hud">
               <span className="os-hud-online"><i />SYSTEM ONLINE</span>
               <span className="os-sep">|</span>
-              <span>LAT 10.823 // LNG 106.630</span>
-              <span className="os-sep">|</span>
-              <span>HCMC <span className="os-clock" ref={clockRef}>--:--:--</span></span>
+              <span>HO CHI MINH CITY <span className="os-clock" ref={clockRef}>--:--:--</span> GMT+7</span>
             </div>
 
             <div className="os-prompt">&gt; whoami --verbose</div>
 
-            <h1 className="os-title">
-              {/* The pink / cyan glitch copies are drawn from data-text by CSS, so the name is in the DOM once. */}
-              <span className="glitch" aria-hidden="true" data-text={'TRAN NGOC\nHAI'} />
-              <span className="base">TRAN NGOC<br />HAI</span>
-            </h1>
+            <div className="os-hero-stage">
+              <h1 className="os-title">
+                {/* The pink / cyan glitch copies are drawn from data-text by CSS, so the name is in the DOM once. */}
+                <span className="glitch" aria-hidden="true" data-text={'TRAN NGOC\nHAI'} />
+                <span className="base">TRAN NGOC<br />HAI</span>
+              </h1>
 
-            <div className="os-role">SENIOR_FULLSTACK_DEVELOPER <span className="dim">{'// you can call me'}</span> <span className="topy">TOPY</span></div>
+              <div className="os-role">SENIOR_FULLSTACK_DEVELOPER <span className="nick">{'// call me '}<span className="topy">TOPY</span></span></div>
 
-            <div className="os-chips">
-              <span className="os-chip">◇ HO CHI MINH CITY, VN</span>
-              <span className="os-chip">◇ SHIPPING SINCE 2020</span>
-              <span className="os-chip">◇ {years}+ YEARS // FINTECH · HEALTHTECH · SAAS</span>
-            </div>
+              <p className="os-pitch">{years}+ years building web and mobile products end to end, from SEC-regulated investing portals to a live golf app.</p>
 
-            <div className="os-actions">
-              <a href="#work" className="os-btn os-btn-cyan">See the Work ↓</a>
-              <a href="#contact" className="os-btn os-btn-pink">Establish Connection</a>
+              <div className="os-actions">
+                <a href="#work" className="os-btn os-btn-cyan">See the Work ↓</a>
+                <a href={RESUME} target="_blank" rel="noopener noreferrer" className="os-btn os-btn-cyan">Résumé ↗</a>
+                <a href="#contact" className="os-btn os-btn-pink">Get in Touch</a>
+              </div>
+
+              {/* The products themselves, standing along the neon road like billboards (wide screens only). */}
+              <div className={`os-screens${booted ? ' on' : ''}`}>
+                {WORK.map((w, i) => (
+                  <a key={w.slug} href={`#work-${w.slug}`} className="os-screen" aria-label={`${w.title}: see the case`} style={{ '--i': i, '--ac': `var(--${w.accent})` } as React.CSSProperties}>
+                    <span className="os-screen-bar">{w.slug.toUpperCase()}.dossier</span>
+                    <img src={`/images/work/${w.slug}-desktop.webp`} alt="" width={700} height={525} loading="lazy" decoding="async" />
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -534,7 +429,7 @@ export function CyberHome() {
             <div className="os-ticker">
               {[0, 1].map((dup) => (
                 <span key={dup} style={{ display: 'contents' }}>
-                  <span>DALMORE</span><span className="p">/</span><span>PINNED</span><span className="c">/</span><span>NESTWELL</span><span className="p">/</span>
+                  <span>DALMORE</span><span className="p">/</span><span>PINNED GOLF</span><span className="c">/</span><span>NESTWELL</span><span className="p">/</span>
                   <span>ZELIGATE</span><span className="c">/</span><span>TRAILER2YOU</span><span className="p">/</span>
                 </span>
               ))}
@@ -542,6 +437,7 @@ export function CyberHome() {
           </div>
 
           <div className="os-scrollcue">SCROLL TO DECRYPT<br /><span className="c">↓</span></div>
+          <nav className="os-jump" aria-label="Sections">{NAV_LINKS}</nav>
         </section>
 
         {/* ---------- about ---------- */}
@@ -560,9 +456,11 @@ export function CyberHome() {
               <div>
                 <h2 className="os-h2" data-reveal data-scramble data-text="ABOUT" style={{ marginBottom: 26, fontSize: 'clamp(38px,6vw,76px)', lineHeight: 0.95 }}>ABOUT</h2>
                 <div className="os-mono-pink" data-reveal>&gt; cat profile.md</div>
-                <p className="os-p" data-reveal>I build production apps — web and mobile — across <span className="c">FinTech</span>, <span className="c">HealthTech</span>, <span className="c">SaaS</span>, <span className="c">eCommerce</span>, and <span className="c">sports-tech</span>. React / Next.js and Flutter up front, Node / NestJS and Rails on the back, deep Stripe.</p>
-                <p className="os-p" data-reveal style={{ marginBottom: 30 }}>From SEC-regulated investment platforms to AI-powered recruitment tools to a social golf app. I own delivery end-to-end on teams of <span className="p">5–25</span>, ship on aggressive timelines, and interface directly with C-suite.</p>
-                <blockquote className="os-quote" data-reveal>“{capitalize(yearsInWords(years))} years shipping production apps — from SEC-regulated investment platforms to AI recruitment tools to a social golf platform.”</blockquote>
+                <p className="os-p" data-reveal>I build production web and mobile apps across <span className="c">FinTech</span>, <span className="c">HealthTech</span>, <span className="c">SaaS</span>, <span className="c">eCommerce</span> and <span className="c">sports-tech</span>. React / Next.js and Flutter up front, Node / NestJS and Rails on the back, with deep Stripe payment work.</p>
+                <p className="os-p" data-reveal style={{ marginBottom: 30 }}>I own delivery end to end on teams of <span className="p">5-25</span>, ship on aggressive timelines, and work directly with <span className="p">C-suite</span>.</p>
+                <dl className="os-facts" data-reveal>
+                  {FACTS.map((f) => <div key={f.k}><dt>{f.k}</dt><dd>{f.v}</dd></div>)}
+                </dl>
               </div>
             </div>
           </div>
@@ -590,53 +488,59 @@ export function CyberHome() {
             <div className="os-eyebrow" data-reveal>[ 02 // SELECTED WORK ]</div>
             <h2 className="os-h2" data-reveal data-scramble data-text="SELECTED WORK">SELECTED WORK</h2>
             <div className="os-dossiers">
-              {WORK.map((w, i) => (
-                <article className="os-dossier" data-reveal key={w.num} style={{ '--ac': `var(--${w.accent})` } as React.CSSProperties}>
-                  <div className="os-dossier-head" style={{ background: `rgba(${w.accent === 'pink' ? '255,45,149' : '0,229,255'},.05)` }}>
-                    <span className="os-dossier-file">{w.file}</span><span>{w.cat}</span><span className="os-dossier-status">{w.status}</span>
-                  </div>
-                  <div className="os-dossier-body">
-                    <img className="os-dossier-img" src={w.img} alt={`${w.title} screenshot`} width={700} height={525} loading="lazy" decoding="async" />
-                    <div className="os-dossier-main">
-                      <div className="os-dossier-top"><span className="os-dossier-num">{w.num}</span><h3 className="os-dossier-title">{w.title}</h3></div>
-                      <div className="os-dossier-sub">{w.role} <span className="dim">{w.loc}</span></div>
-                      <div className="os-bullets">
-                        {w.bullets.map((b, j) => <div className="os-bullet" key={j}><i>▸</i>{b}</div>)}
+              {WORK.map((w, i) => {
+                const open = !!openPanels[w.slug];
+                return (
+                  <article className="os-dossier" id={`work-${w.slug}`} data-reveal key={w.slug} style={{ '--ac': `var(--${w.accent})` } as React.CSSProperties}>
+                    <div className="os-dossier-head">
+                      <span className="os-dossier-file">FILE://{w.slug.toUpperCase()}.dossier</span><span className="os-dossier-field">{w.field}</span><span className="os-dossier-status">● {w.status}</span>
+                    </div>
+                    <div className="os-dossier-body">
+                      <img
+                        className="os-dossier-img" src={`/images/work/${w.slug}-desktop.webp`} srcSet={`/images/work/${w.slug}-desktop.webp 700w, /images/work/${w.slug}-desktop-1200.webp 1200w`}
+                        sizes="(max-width: 899px) 100vw, 590px" alt={`${w.title} screenshot`} width={700} height={525} loading="lazy" decoding="async"
+                      />
+                      <div className="os-dossier-main">
+                        <div className="os-dossier-top"><span className="os-dossier-num">{String(i + 1).padStart(2, '0')}</span><h3 className="os-dossier-title">{w.title}</h3></div>
+                        <div className="os-dossier-sub">{w.role} · {w.org}<span className="dim">{w.where}</span></div>
+                        <div className="os-bullets">
+                          {w.bullets.map((b) => <div className="os-bullet" key={b}><i>▸</i>{b}</div>)}
+                        </div>
+                        <div className="os-dossier-impact"><div className="os-panel-label">IMPACT</div>{w.impact}</div>
+                        <div className="os-dossier-actions">
+                          <button type="button" className="os-dossier-toggle" onClick={() => togglePanel(w.slug)} aria-expanded={open} aria-controls={`os-dossier-panel-${w.slug}`}>
+                            <span>{open ? '▾' : '▸'}</span> <span>{open ? 'Collapse file' : 'Decrypt full file'}</span>
+                          </button>
+                          {w.links.map((l) => <a className="os-dossier-link" key={l.href} href={l.href} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
+                        </div>
                       </div>
-                      <div className="os-tags">{w.tags.map((t) => <span className="os-tag" key={t}>{t}</span>)}</div>
-
-                      <button type="button" className="os-dossier-toggle" onClick={() => togglePanel(i)} aria-expanded={!!openPanels[i]} aria-controls={`os-dossier-panel-${i}`}>
-                        <span>{openPanels[i] ? '▾' : '▸'}</span> <span>{openPanels[i] ? 'Collapse file' : 'Decrypt full file'}</span>
-                      </button>
-                      {openPanels[i] && (
-                        <div className="os-dossier-panel" id={`os-dossier-panel-${i}`}>
-                          <div className="stack">
-                            <div><div className="os-panel-label p">▌ BRIEF</div><div className="os-panel-body">{w.panel.brief}</div></div>
-                            <div><div className="os-panel-label c">▌ WHAT I BUILT</div><div className="os-panel-body">{w.panel.built}</div></div>
-                            <div><div className="os-panel-label p">▌ IMPACT</div><div className="os-panel-body">{w.panel.impact}</div></div>
-                          </div>
+                      {open && (
+                        <div className="os-dossier-panel" id={`os-dossier-panel-${w.slug}`}>
+                          <div><div className="os-panel-label">▌ BRIEF</div><div className="os-panel-body">{w.brief}</div></div>
+                          <div><div className="os-panel-label">▌ WHAT I BUILT</div><div className="os-panel-body">{w.built}</div></div>
                         </div>
                       )}
+                      <div className="os-tags">{w.tags.map((t) => <span className="os-tag" key={t}>{t}</span>)}</div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* ---------- ledger ---------- */}
+        {/* ---------- experience (the ledger) ---------- */}
         <section className="os-section" id="ledger">
           <div className="os-wrap">
             <div className="os-eyebrow" data-reveal>[ 03 // LEDGER ]</div>
-            <h2 className="os-h2" data-reveal data-scramble data-text="LEDGER">LEDGER</h2>
+            <h2 className="os-h2" data-reveal data-scramble data-text="EXPERIENCE">EXPERIENCE</h2>
             <div className="os-ledger">
-              {LEDGER.map((r, i) => (
-                <div className="os-ledger-row" data-reveal key={i} style={{ '--ac': `var(--${r.accent})` } as React.CSSProperties}>
+              {JOBS.map((j) => (
+                <div className="os-ledger-row" data-reveal key={j.org} style={{ '--ac': `var(--${j.accent})` } as React.CSSProperties}>
                   <span className="os-ledger-dot" />
-                  <span className="os-ledger-period">{r.period}</span>
-                  <span className="os-ledger-role">{r.role}</span>
-                  <span className="os-ledger-org">{r.org} <span className="dim">{r.place}</span></span>
+                  <div className="os-ledger-when">{j.period}<span className="dim">{j.place}</span></div>
+                  <div><h3 className="os-ledger-org">{j.org}</h3><div className="os-ledger-role">{j.role}</div></div>
+                  <p className="os-ledger-did">{j.did}</p>
                 </div>
               ))}
             </div>
@@ -651,9 +555,26 @@ export function CyberHome() {
             <div className="os-stack-grid">
               {STACK.map((g) => (
                 <div className="os-stack-card" data-reveal key={g.label} style={{ '--ac': `var(--${g.accent})` } as React.CSSProperties}>
-                  <div className="os-stack-label">{g.label}</div>
+                  <div className="os-stack-label">▌{g.label}</div>
                   <div className="os-stack-tags">{g.items.map((t) => <span className="os-stack-tag" key={t}>{t}</span>)}</div>
                 </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ---------- AI workflow ---------- */}
+        <section className="os-section" id="workflow">
+          <div className="os-wrap">
+            <div className="os-eyebrow" data-reveal>[ 05 // WORKFLOW ]</div>
+            <h2 className="os-h2" data-reveal data-scramble data-text="AI WORKFLOW" style={{ marginBottom: 16 }}>AI WORKFLOW</h2>
+            <p className="os-p os-gates-intro" data-reveal>I code with AI agents every day, and I treat every output as a pull request from a junior. Each change passes <span className="c">six gates</span> before it ships.</p>
+            <ol className="os-gates" data-reveal>
+              {GATES.map((g) => <li key={g.name}><h3>{g.name}</h3><p>{g.how}</p></li>)}
+            </ol>
+            <div className="os-gates-tools" data-reveal>
+              {AI_TOOLS.map((t) => (
+                <div key={t.label} style={{ '--ac': `var(--${t.accent})` } as React.CSSProperties}><div className="os-panel-label">▌ {t.label}</div><div className="os-panel-body">{t.text}</div></div>
               ))}
             </div>
           </div>
@@ -662,9 +583,9 @@ export function CyberHome() {
         {/* ---------- terminal ---------- */}
         <section className="os-section" id="terminal">
           <div className="os-wrap">
-            <div className="os-eyebrow" data-reveal>[ 05 // TERMINAL ]</div>
+            <div className="os-eyebrow" data-reveal>[ 06 // TERMINAL ]</div>
             <h2 className="os-h2" data-reveal data-scramble data-text="TERMINAL" style={{ marginBottom: 16 }}>TERMINAL</h2>
-            <p className="os-term-intro" data-reveal>Prefer a command line? This one&apos;s real. Type <span className="p">help</span> and look around — <span className="c">ls</span>, <span className="c">cat</span>, <span className="c">hire</span>. Or run <span className="p">breach</span> to play.</p>
+            <p className="os-term-intro" data-reveal>Prefer a command line? This one&apos;s real. Type <span className="p">help</span> and look around: <span className="c">ls</span>, <span className="c">cat</span>, <span className="c">hire</span>. Or run <span className="p">breach</span> to play.</p>
             <CyberTerminal sfx={sfx} onBreach={triggerBreach} />
           </div>
         </section>
@@ -680,7 +601,7 @@ export function CyberHome() {
               <span className="os-traffic" style={{ background: 'var(--pink)' }} />
               <span className="os-traffic" style={{ background: 'var(--amber)' }} />
               <span className="os-traffic" style={{ background: 'var(--green)' }} />
-              <span className="label">transmission@topy.os — secure channel</span>
+              <span className="label">transmission@topy.os</span>
             </div>
             <div className="os-console-body">
               <div className="os-terminal">
@@ -688,38 +609,38 @@ export function CyberHome() {
                 <div><span className="g">&gt;</span> operator: <span className="c">TOPY</span> {'// status:'} <span className="g">AVAILABLE FOR CONTRACT &amp; FULL-TIME</span></div>
               </div>
               <h2 className="os-h2" data-scramble data-text="GET IN TOUCH">GET IN TOUCH</h2>
-              <p className="os-p">Building something in FinTech, HealthTech or SaaS and need someone who ships? Drop a line — I read every message.</p>
+              <p className="os-p">Building something in FinTech, HealthTech or SaaS and need someone who ships? Drop a line. I read every message.</p>
 
               <form className="os-form" onSubmit={transmit}>
-                <input ref={emailRef} type="email" className="os-field" placeholder="> your email (so I can reply)" aria-label="Your email" aria-required="true" autoComplete="email" onInput={clearFieldError} />
+                <input ref={emailRef} type="email" className="os-field" placeholder="> your email" aria-label="Your email" aria-required="true" autoComplete="email" onInput={clearFieldError} />
                 <textarea ref={msgRef} className="os-textarea" rows={3} placeholder="> type your message..." aria-label="Your message" aria-required="true" onInput={clearFieldError} />
                 <button type="submit" className="os-transmit" disabled={formStatus === 'sending'}>
                   {formStatus === 'sending' ? 'Transmitting…' : <>Transmit Message <span style={{ fontSize: 14 }}>↗</span></>}
                 </button>
-                {formStatus === 'sent' && <div className="os-form-status ok" role="status">✓ Transmission received — I’ll reply within ~24h.</div>}
+                {formStatus === 'sent' && <div className="os-form-status ok" role="status">✓ Transmission received. I’ll reply within ~24h.</div>}
                 {formStatus === 'error' && <div className="os-form-status err" role="alert">✗ Channel error. Email me directly below ↓</div>}
               </form>
 
               <div className="os-links">
                 <button type="button" className="os-link cyan" onClick={copyEmail}>
-                  <div className="k">EMAIL — CLICK TO COPY</div>
+                  <div className="k">EMAIL // CLICK TO COPY</div>
                   <div className={`v ${copied ? 'g' : 'c'}`}>{copied ? 'COPIED ✓' : EMAIL}</div>
                 </button>
-                <a className="os-link" href="https://linkedin.com/in/topytran" target="_blank" rel="noopener noreferrer">
+                <a className="os-link" href={LINKEDIN} target="_blank" rel="noopener noreferrer">
                   <div className="k">NETWORK</div><div className="v">LinkedIn ↗</div>
                 </a>
-                <a className="os-link" href="https://github.com/tranngochai171" target="_blank" rel="noopener noreferrer">
+                <a className="os-link" href={GITHUB} target="_blank" rel="noopener noreferrer">
                   <div className="k">SOURCE</div><div className="v">GitHub ↗</div>
                 </a>
                 <a className="os-link pink" href={RESUME} target="_blank" rel="noopener noreferrer">
-                  <div className="k">DOSSIER</div><div className="v p">Download Résumé ↓</div>
+                  <div className="k">DOSSIER</div><div className="v p">Résumé ↗</div>
                 </a>
               </div>
             </div>
           </div>
 
           <footer className="os-footer">
-            <span>© {CAREER_START_YEAR + years} TRAN NGOC HAI · HCMC — TOPY.OS v2.6</span>
+            <span>© {CAREER_START_YEAR + years} TRAN NGOC HAI · HCMC · TOPY.OS v2.6</span>
             <span className="os-footer-right">
               <button type="button" className="os-footer-reboot" title="Replay boot sequence" onClick={reboot}>⟳ REBOOT SYSTEM</button>
               <a href="#top">↑ RETURN TO TOP</a>

@@ -49,4 +49,81 @@ test.describe('TOPY.OS page', () => {
     expect(tops).toHaveLength(9);
     expect(new Set(tops).size).toBe(1);
   });
+
+  test('the résumé is one click from the top, in a header of one row', async ({ page, request, isMobile }) => {
+    await openOs(page);
+    const link = page.locator('.os-nav').getByRole('link', { name: 'Résumé' });
+    expect((await request.get((await link.getAttribute('href'))!)).headers()['content-type']).toContain('pdf');
+    for (const width of [320, 360, 390, 560, ...(isMobile ? [] : [640, 820, 900, 1024, 1440])]) {
+      await page.setViewportSize({ width, height: 800 });
+      const header = await page.locator('.os-nav').evaluate((nav) => {
+        const { clientWidth, scrollWidth } = document.documentElement; // what is left beside a scrollbar
+        const buttons = Array.from(nav.querySelectorAll('.os-nav-resume, .os-cta'), (el) => el.getBoundingClientRect());
+        return {
+          oneRow: nav.getBoundingClientRect().height < 80,
+          inFull: buttons.filter((r) => r.width > 0 && r.left >= 0 && r.right <= clientWidth).length,
+          sidewaysScroll: scrollWidth > clientWidth,
+        };
+      });
+      expect(header, `at ${width}px`).toEqual({ oneRow: true, inFull: 2, sidewaysScroll: false });
+    }
+  });
+
+  test('the first screen reads clear of the product screens beside it', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'narrow screens have no product screens');
+    await openOs(page);
+    await page.waitForTimeout(1300); // the screens have slid in
+    for (const width of [1080, 1200, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(page.locator('.os-screen').filter({ visible: true })).toHaveCount(5);
+      const covered = await page.evaluate(() => {
+        const range = document.createRange();
+        const lines = Array.from(document.querySelectorAll('.os-role, .os-pitch, .os-actions')).flatMap((el) => { range.selectNodeContents(el); return Array.from(range.getClientRects()); });
+        const points = lines.flatMap((r) => Array.from({ length: Math.ceil(r.width / 8) }, (_, i) => [r.left + i * 8, (r.top + r.bottom) / 2]));
+        return { points: points.length, hits: points.filter(([x, y]) => document.elementsFromPoint(x, y).some((el) => el.closest('.os-screen'))).length };
+      });
+      expect(covered.points).toBeGreaterThan(100);
+      expect(covered.hits, `text points over a screen at ${width}px`).toBe(0);
+    }
+  });
+
+  test('a product screen leads to its case, clear of the header', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'narrow screens have no product screens');
+    await openOs(page);
+    await page.locator('.os-screen[href="#work-nestwell"]').click({ position: { x: 25, y: 60 } }); // the strip that shows beside the screens in front
+    const card = page.locator('#work-nestwell');
+    await expect(card).toBeInViewport();
+    await expect(card).toHaveCSS('transform', 'none'); // it has finished sliding in
+    const header = (await page.locator('.os-nav').boundingBox())!.height;
+    await expect.poll(async () => (await card.boundingBox())!.y - header).toBeGreaterThan(0);
+  });
+
+  test('narrow screens jump to a section from the first screen', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'wide screens have these links in the header');
+    await openOs(page);
+    await page.locator('.os-jump').getByRole('link', { name: 'Experience' }).tap();
+    await expect(page.locator('#ledger h2')).toBeInViewport();
+    await expect(page.locator('#ledger h2')).toHaveText('EXPERIENCE');
+  });
+
+  test('a case opens to its full story and leads to the product', async ({ page }) => {
+    await openOs(page);
+    const nestwell = page.locator('#work-nestwell');
+    await nestwell.scrollIntoViewIfNeeded();
+    await expect(nestwell).toContainText('IMPACT');
+    await nestwell.getByRole('button', { name: 'Decrypt full file' }).click();
+    await expect(nestwell.locator('.os-dossier-panel')).toContainText('WHAT I BUILT');
+    const site = nestwell.getByRole('link', { name: 'gonestwell.com' });
+    await expect(site).toHaveAttribute('href', 'https://www.gonestwell.com/');
+    await expect(site).toHaveAttribute('rel', /noopener/);
+  });
+
+  test('reduced motion gets the whole page at once', async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await openOs(page);
+    await expect.poll(() => page.locator('[data-reveal]').evaluateAll((all) => all.filter((el) => getComputedStyle(el).opacity !== '1').length)).toBe(0);
+    expect(await page.locator('.os-gates, .os-screen, .os-ticker').evaluateAll((all) => all.flatMap((el) => el.getAnimations({ subtree: true })).filter((a) => a.effect?.getTiming().iterations === Infinity).length)).toBe(0);
+    await context.close();
+  });
 });
