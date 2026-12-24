@@ -20,7 +20,7 @@ export const deadzone = (v: number) => (Math.abs(v) < 0.25 ? 0 : (v - Math.sign(
 export const introPct = (u: number) => Math.min(100, Math.floor((u / 0.9) * 100));
 
 export const introStatus = (pct: number) =>
-  pct < 50 ? 'RENDERING NEON CITY' : pct < 90 ? 'DECRYPTING IDENTITY' : 'READY TO RIDE';
+  pct < 50 ? 'RENDERING NEON CITY' : pct < 90 ? 'DECRYPTING FILES' : 'READY TO RIDE';
 
 /** How many boot-log lines are visible at `pct`. */
 export const introLogCount = (pct: number) => INTRO_LOG.filter((l) => pct >= l[0]).length;

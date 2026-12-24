@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { INTRO_LOG } from '../components/city/data';
 import { JOBS, STACK, WORK } from '../components/cyber/resume';
 
 // Headless Chromium only keeps a WebGL context on SwiftShader. The city serves 2D on software
@@ -146,6 +147,31 @@ test.describe('Neon City (3D)', () => {
     await expect(page.getByRole('button', { name: /IGNITE|START AUTOPILOT TOUR/ })).toBeVisible({ timeout: 8_000 });
     // The early tap was handed over and its listener/flag cleared, so a later visit cannot auto-skip.
     expect(await page.evaluate(() => Object.keys(window).filter((k) => k.startsWith('__cityEarlySkip')))).toEqual([]);
+  });
+
+  test('the first paint says whose page this is, on every screen, before any script runs', async ({ page }) => {
+    await page.route('**/_next/static/chunks/**', (route) => route.abort());
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const loader = page.locator('.city-load');
+    await expect(loader.getByText('TRAN NGOC HAI')).toBeVisible();
+    await expect(loader.getByText('SENIOR FULLSTACK DEVELOPER')).toBeVisible();
+    await expect(loader.getByRole('link', { name: 'CLASSIC SITE' })).toHaveAttribute('href', '/os/');
+    // The boot log fills up during the flyover; even full, nothing may lie on anything else.
+    await page.locator('.city-load-log').evaluate((log, lines) => {
+      log.innerHTML = lines.map((l) => `<div>&gt; ${l} .... NOMINAL</div>`).join('');
+    }, INTRO_LOG.map((l) => l[1]));
+    for (const [width, height] of [[360, 640], [412, 839], [800, 450], [1024, 768], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const clashes = await page.evaluate(() => {
+        const parts = ['.city-load-top .city-brand', '.city-load-ways', '.city-load-name', '.city-load-role', '.city-load-log', '.city-load-pctrow', '.city-load-track', '.city-load-status'].map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const);
+        const out = parts.filter(([, r]) => r.left < 12 || r.top < 12 || r.right > innerWidth - 12 || r.bottom > innerHeight - 12).map(([s]) => `${s} at the edge of the screen`);
+        parts.forEach(([a, p], i) => parts.slice(i + 1).forEach(([b, q]) => {
+          if (p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5) out.push(`${a} on ${b}`);
+        }));
+        return out;
+      });
+      expect(clashes, `${width}x${height}`).toEqual([]);
+    }
   });
 
   test('panel content is in the server HTML for crawlers', async ({ request }) => {

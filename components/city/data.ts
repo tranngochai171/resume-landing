@@ -39,7 +39,7 @@ export const INTRO_LOG: [number, string, string][] = [
   [22, 'tangling power lines · hanging lanterns', 'OK'],
   [36, 'compiling rain.glsl', 'OK'],
   [50, 'sky traffic grid', 'ONLINE'],
-  [64, 'decrypting subject: TRAN NGOC HAI', 'OK'],
+  [64, `decrypting ${CPS.length} files`, 'OK'],
   [78, 'fueling bike TOPY-01', 'OK'],
   [92, 'all systems', 'NOMINAL'],
 ];

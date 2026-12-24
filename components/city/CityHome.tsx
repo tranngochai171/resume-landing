@@ -164,14 +164,7 @@ export function CityHome() {
         <span className="city-toast-body" />
       </div>
 
-      {ph === 'boot' && (
-        <div className="city-boot">
-          <div className="city-boot-mark">T// TOPY.OS</div>
-          <div className="city-boot-line">
-            INITIALIZING RENDER CORE<span className="city-caret">_</span>
-          </div>
-        </div>
-      )}
+      {ph === 'boot' && <div className="city-boot" />}
 
       {/* Server-rendered with the boot screen so it paints first (it is the LCP element). */}
       {(ph === 'boot' || ph === 'loading') && (
@@ -179,35 +172,50 @@ export function CityHome() {
           <div className="city-load-top">
             <span className="city-brand">
               <span className="city-t">T//</span>
-              <span className="city-muted">TOPY.OS - NEON CITY</span>
-            </span>
-            <button type="button" className="city-skip" onClick={skip}>
-              SKIP ▸▸
-            </button>
-          </div>
-          <div className="city-load-left">
-            <div className="city-load-tag">[ COLD BOOT // FLYOVER ]</div>
-            <div className="city-load-log" aria-live="polite">
-              {INTRO_LOG.slice(0, s.logN).map(([, line, st]) => (
-                <div key={line}>
-                  <span className="city-green">&gt;</span> {line} <span className="city-faint">....</span>{' '}
-                  <span className={st === 'OK' ? 'city-green' : 'city-cyan'}>{st}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="city-load-right">
-            <div className="city-load-pctrow">
-              <span data-c="ld-pct" className="city-load-pct">
-                00
+              <span className="city-muted">
+                TOPY.OS<span className="city-load-place"> - NEON CITY</span>
               </span>
-              <span className="city-load-pctsign">%</span>
+            </span>
+            <div className="city-load-ways">
+              <a href={OS} className="city-load-classic">
+                CLASSIC SITE
+              </a>
+              <button type="button" className="city-skip" onClick={skip}>
+                SKIP ▸▸
+              </button>
             </div>
-            <div className="city-load-track">
-              <div data-c="ld-bar" className="city-load-bar" />
+          </div>
+          <div className="city-load-foot">
+            <div className="city-load-left">
+              {/* Screen readers have it from the h1. */}
+              <div aria-hidden="true">
+                <div className="city-load-name">TRAN NGOC HAI</div>
+                <div className="city-load-role">
+                  SENIOR FULLSTACK DEVELOPER <span className="city-muted">{'// aka'}</span> <span className="city-pink">TOPY</span>
+                </div>
+              </div>
+              <div className="city-load-log" aria-live="polite">
+                {INTRO_LOG.slice(0, s.logN).map(([, line, st]) => (
+                  <div key={line}>
+                    <span className="city-green">&gt;</span> {line} <span className="city-faint">....</span>{' '}
+                    <span className={st === 'OK' ? 'city-green' : 'city-cyan'}>{st}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div data-c="ld-status" className="city-load-status">
-              RENDERING NEON CITY
+            <div className="city-load-right">
+              <div className="city-load-pctrow">
+                <span data-c="ld-pct" className="city-load-pct">
+                  00
+                </span>
+                <span className="city-load-pctsign">%</span>
+              </div>
+              <div className="city-load-track">
+                <div data-c="ld-bar" className="city-load-bar" />
+              </div>
+              <div data-c="ld-status" className="city-load-status">
+                INITIALIZING RENDER CORE
+              </div>
             </div>
           </div>
         </div>
@@ -216,9 +224,8 @@ export function CityHome() {
       {ph === 'ready' && (
         <div className="city-ready">
           <div className="city-ready-card">
-            <div className="city-ready-status">
-              <span className="city-dot city-dot--fast" />
-              SYSTEM READY // BIKE TOPY-01 FUELED
+            <div className="city-ready-who">
+              TRAN NGOC HAI <span className="city-cyan">SENIOR FULLSTACK DEVELOPER</span>
             </div>
             <h2 className="city-ready-title">
               RIDE THROUGH
@@ -226,8 +233,7 @@ export function CityHome() {
               {yearsInWords(years).toUpperCase()} YEARS OF SHIPPING
             </h2>
             <p className="city-ready-lead">
-              Tran Ngoc Hai - <span className="city-cyan">Senior Fullstack Developer</span>. Every neon gate on the avenue unlocks a file: about, work, ledger, stack, contact.
-              Eight data shards hide in the city - some only by air.
+              Every neon gate opens a file: about, work, ledger, stack, contact. Eight data shards hide in the city.
             </p>
             <div className="city-ready-actions">
               {!mobile ? (
