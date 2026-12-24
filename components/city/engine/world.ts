@@ -6,6 +6,7 @@ import { buildGates, type GateBits } from './monuments';
 import { isLamp, onSquare } from './gates/plan';
 import { buildDragon, type Dragon } from './dragon';
 import { buildTrack, type Track } from './track';
+import { buildCrowd, type Traffic } from './street/crowd';
 import { buildHouses, type House } from './street/houses';
 import { Glow, type RGB } from './street/light';
 import { Mirrors, shines } from './street/mirrors';
@@ -57,6 +58,7 @@ export type World = GateBits & {
   track: Track;
   /** What is only drawn near the rider, and the reflections in the wet road and in the mirrors of the bike. */
   rows: Row[];
+  traffic: Traffic;
   mirrors: Mirrors;
   glow: Glow;
 };
@@ -460,6 +462,7 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
   for (const b of towersF)
     for (let n = Math.round(b.d / 6.2), i = 0; i < n; i++) houses.push({ s: b.s, z: zOf(b) + ((i + 0.5) / n - 0.5) * b.d, w: 1, d: b.d / n, h: 5.4, c: [0.6, 0.6, 0.7], sells: some(['tech', 'clothes', 'cafe', 'grocery', 'gold', 'food', 'lounge']), sign: false, bay: true });
   const street = await buildHouses(scene, uni, fonts, glow, houses, slice);
+  const crowd = await buildCrowd(scene, uni, street.thing, glow, houses, slice);
   await slice();
 
   // The WHOAMI billboard over the start of the avenue.
@@ -623,5 +626,5 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
   await slice();
   const track = await buildTrack(scene, dragon.uni, fonts, slice);
 
-  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track, rows: street.rows, mirrors, glow };
+  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track, rows: [...street.rows, ...crowd.rows], traffic: crowd.traffic, mirrors, glow };
 }

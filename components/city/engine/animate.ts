@@ -28,6 +28,8 @@ export function animateWorld(e: Engine, dt: number, t: number) {
   const c = e.cam, W = e.w, ride = e.S.phase === 'ride';
   W.sky.position.copy(c.position);
   for (const r of W.rows) r.move(c.position.z, W.mirrors.on ? 120 : 20);
+  // A race brings its own traffic.
+  W.traffic.move(dt, c.position.z, !e.race);
   animAirships(e.airships, t);
   animShards(e.shards, dt, t);
   if (e.post) {
