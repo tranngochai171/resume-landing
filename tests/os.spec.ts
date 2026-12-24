@@ -146,4 +146,12 @@ test.describe('TOPY.OS page', () => {
     expect(picture).toBe('/og-os.jpg');
     expect((await request.get(picture)).status()).toBe(200);
   });
+
+  test('an empty message says what is missing instead of only turning pink', async ({ page }) => {
+    await openOs(page);
+    const email = page.locator('.os-field');
+    await email.evaluate((el: HTMLInputElement) => el.addEventListener('invalid', () => { el.dataset.said = el.validationMessage; }));
+    await page.locator('.os-transmit').click();
+    await expect(email).toHaveAttribute('data-said', /\w/);
+  });
 });

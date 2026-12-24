@@ -612,8 +612,8 @@ export function CyberHome() {
               <p className="os-p">Building something in FinTech, HealthTech or SaaS and need someone who ships? Drop a line. I read every message.</p>
 
               <form className="os-form" onSubmit={transmit}>
-                <input ref={emailRef} type="email" className="os-field" placeholder="> your email" aria-label="Your email" aria-required="true" autoComplete="email" onInput={clearFieldError} />
-                <textarea ref={msgRef} className="os-textarea" rows={3} placeholder="> type your message..." aria-label="Your message" aria-required="true" onInput={clearFieldError} />
+                <input ref={emailRef} type="email" className="os-field" placeholder="> your email" aria-label="Your email" required autoComplete="email" onInput={clearFieldError} />
+                <textarea ref={msgRef} className="os-textarea" rows={3} placeholder="> type your message..." aria-label="Your message" required onInput={clearFieldError} />
                 <button type="submit" className="os-transmit" disabled={formStatus === 'sending'}>
                   {formStatus === 'sending' ? 'Transmitting…' : <>Transmit Message <span style={{ fontSize: 14 }}>↗</span></>}
                 </button>
