@@ -29,7 +29,8 @@ const hex = () => {
 
 type LogEntry = { kind: 'ok'; head: string } | { kind: 'hex'; text: string };
 
-export const BootLoader = forwardRef<BootHandle>(function BootLoader(_props, ref) {
+/** `onDone` runs when the page is free to use: after the sequence, a skip, or straight away with reduced motion. */
+export const BootLoader = forwardRef<BootHandle, { onDone: () => void }>(function BootLoader({ onDone }, ref) {
   // Start visible so the boot overlay is in the prerendered HTML and covers the
   // page from the very first paint — otherwise the hero flashes before JS mounts it.
   const [visible, setVisible] = useState(true);
@@ -62,6 +63,7 @@ export const BootLoader = forwardRef<BootHandle>(function BootLoader(_props, ref
     document.body.style.overflow = '';
     bootedThisLoad = true;
     setVisible(false);
+    onDone();
   };
 
   const run = () => {
@@ -144,6 +146,7 @@ export const BootLoader = forwardRef<BootHandle>(function BootLoader(_props, ref
       bootedThisLoad = true;
       document.body.style.overflow = '';
       setVisible(false);
+      onDone();
       return;
     }
     run();

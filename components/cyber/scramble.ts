@@ -22,7 +22,7 @@ export function scramble(el: HTMLElement): () => void {
         if (!q.char || Math.random() < 0.28) q.char = CHARS[Math.floor(Math.random() * CHARS.length)];
         out += `<span style="color:#00e5ff;opacity:.75">${q.char}</span>`;
       } else {
-        out += q.to === ' ' ? ' ' : '';
+        out += q.to === ' ' ? ' ' : `<span style="opacity:0">${q.to}</span>`; // holds its place, so the line never jumps
       }
     }
     el.innerHTML = out;

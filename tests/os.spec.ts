@@ -1,4 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+
+/** /os, the 2D résumé page, once its boot screen has gone. */
+async function openOs(page: Page) {
+  await page.goto('/os/');
+  await expect(page.locator('.os-boot')).toHaveCount(0, { timeout: 30_000 });
+}
 
 test.describe('TOPY.OS page', () => {
   test('the page source carries the real numbers, for search engines and link previews', async ({ request }) => {
@@ -6,5 +12,16 @@ test.describe('TOPY.OS page', () => {
     const shown = Array.from(html.matchAll(/data-countup="(\d+)".*?data-countup-num="true">(\d+)</g));
     expect(shown.length).toBeGreaterThan(2);
     for (const [, real, printed] of shown) expect(printed).toBe(real);
+  });
+
+  test('sections appear and decode when the visitor reaches them', async ({ page }) => {
+    await openOs(page);
+    // Reading the first screen takes a while: nothing further down may have played by then.
+    await page.waitForTimeout(3000);
+    const heading = page.locator('#stack h2');
+    await expect(heading).toHaveCSS('opacity', '0');
+    await heading.scrollIntoViewIfNeeded();
+    await expect(heading).toHaveCSS('opacity', '1');
+    await expect(heading).toHaveText('STACK');
   });
 });

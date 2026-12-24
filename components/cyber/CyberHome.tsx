@@ -145,6 +145,7 @@ export function CyberHome() {
   const msgRef = useRef<HTMLTextAreaElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const bootRef = useRef<BootHandle>(null);
+  const [booted, setBooted] = useState(false);
   const [copied, setCopied] = useState(false);
   const [openPanels, setOpenPanels] = useState<Record<number, boolean>>({});
   const [sfxOn, setSfxOn] = useState(false);
@@ -290,7 +291,7 @@ export function CyberHome() {
   // ---- stats count-up ----
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || !booted) return;
     const stats = Array.from(root.querySelectorAll<HTMLElement>('[data-countup]'));
     if (!stats.length) return;
     let reduce = false;
@@ -319,14 +320,13 @@ export function CyberHome() {
     const onScroll = () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; check(); }); };
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onScroll, true);
-    const snap = window.setTimeout(() => stats.forEach((el) => { if (!(el as { __done?: boolean }).__done) animate(el); }), 4500);
-    return () => { window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onScroll, true); clearTimeout(snap); };
-  }, []);
+    return () => { window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onScroll, true); };
+  }, [booted]);
 
-  // ---- scroll reveals + scramble ----
+  // ---- scroll reveals + scramble (from the end of the boot: behind it they would play unseen) ----
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || !booted) return;
     const items = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'));
     const scrambles = Array.from(root.querySelectorAll<HTMLElement>('[data-scramble]'));
     scrambles.forEach((el) => { if (!el.getAttribute('data-text')) el.setAttribute('data-text', el.textContent || ''); });
@@ -359,7 +359,6 @@ export function CyberHome() {
       if ((el as { __revealed?: boolean }).__revealed) return;
       if (inView(el)) { revealNow(el); return; }
       if (el.hasAttribute('data-reveal')) { el.style.opacity = '0'; el.style.transform = 'translateY(22px)'; }
-      if (el.hasAttribute('data-scramble')) el.textContent = '';
     });
 
     let io: IntersectionObserver | null = null;
@@ -378,16 +377,14 @@ export function CyberHome() {
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
-    const safety = window.setTimeout(() => all.forEach(revealNow), 2400);
 
     return () => {
       io?.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
-      clearTimeout(safety);
       cancels.forEach((c) => c());
     };
-  }, []);
+  }, [booted]);
 
   const copyEmail = () => {
     try {
@@ -457,7 +454,7 @@ export function CyberHome() {
 
   return (
     <div className={`os ${chakra.variable} ${cyberMono.variable}`} ref={rootRef}>
-      <BootLoader ref={bootRef} />
+      <BootLoader ref={bootRef} onDone={() => setBooted(true)} />
 
       {/* fixed FX layers */}
       <div className="os-cursor" ref={cursorRef} aria-hidden="true" />
