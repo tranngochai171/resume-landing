@@ -80,13 +80,10 @@ export const BootLoader = forwardRef<BootHandle, { onDone: () => void }>(functio
     // streaming boot log
     let li = 0;
     const streamStep = () => {
-      setLog((prev) => {
-        const next: LogEntry[] = li < LOG_LINES.length
-          ? [...prev, { kind: 'ok', head: LOG_LINES[li] }]
-          : [...prev, { kind: 'hex', text: hex() }];
-        return next.slice(-24);
-      });
+      // Picked here, not inside setLog: React may run that later, when li has already moved on.
+      const entry: LogEntry = li < LOG_LINES.length ? { kind: 'ok', head: LOG_LINES[li] } : { kind: 'hex', text: hex() };
       li++;
+      setLog((prev) => [...prev, entry].slice(-24));
       after(streamStep, 85 + Math.random() * 75);
     };
     streamStep();

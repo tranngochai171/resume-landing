@@ -163,4 +163,14 @@ test.describe('TOPY.OS page', () => {
     ].join(' '));
     expect(text.match(/.{0,30}[\u2013\u2014].{0,30}/g)).toBeNull();
   });
+
+  test('the boot log prints each of its lines once, in order', async ({ page }) => {
+    await page.goto('/os/', { waitUntil: 'commit' });
+    const lines = await page.waitForFunction(() => {
+      const all = Array.from(document.querySelectorAll('.os-boot-log > *'), (el) => el.textContent ?? '');
+      return all.length > 7 && all.slice(0, 7);
+    }, null, { timeout: 30_000 });
+    const names = (await lines.jsonValue() as string[]).map((line) => line.match(/[a-z]+( [a-z]+)*/)?.[0]);
+    expect(names).toEqual(['mounting kernel modules', 'loading portfolio', 'decrypting work', 'verifying stripe', 'uplink', 'compositing neon shaders', 'render pipeline']);
+  });
 });
