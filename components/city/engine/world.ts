@@ -3,7 +3,7 @@ import { CPS } from '../data';
 import { mkRng } from './pure';
 import { canvasTex, type Fonts } from './textures';
 import { buildGates, type GateBits } from './monuments';
-import { isLamp, onSquare } from './gates/plan';
+import { isLamp, nearGate, onSquare } from './gates/plan';
 import { buildDragon, type Dragon } from './dragon';
 import { buildTrack, type Track } from './track';
 import { buildCrowd, type Traffic } from './street/crowd';
@@ -12,8 +12,11 @@ import { Glow, type RGB } from './street/light';
 import { Mirrors, shines } from './street/mirrors';
 import { buildRoad } from './street/road';
 import { lightOf, Signs } from './street/signs';
+import { buildScreens } from './street/screens';
+import { buildWires } from './street/wires';
 import { SELLS, type RoomKind } from './street/rooms';
-import type { Row } from './street/things';
+import { lantern } from './street/stalls';
+import { Row, type Copy } from './street/things';
 import type { Slice } from './yield';
 
 export type Uni = {
@@ -318,37 +321,23 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
   scene.add(cones);
   await slice();
 
-  // Tangled power lines between the lamp poles, and lantern strings across the street.
+  // Wires and lantern strings across the street; the power lines along it are in street/wires.ts.
   const wp: number[] = [];
-  const nearGate = (z0: number, z1: number) =>
-    CPS.some((c) => {
-      const lo = c.z - (c.id === 'stack' ? 210 : 45), hi = c.z + (c.id === 'stack' ? 70 : 45);
-      return Math.max(z0, z1) > lo && Math.min(z0, z1) < hi;
-    });
   const cat = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, sag: number, n = 16) => {
     const fp = (t: number) => [ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t), az + (bz - az) * t];
     for (let i = 0; i < n; i++) wp.push(...fp(i / n), ...fp((i + 1) / n));
   };
-  for (const sd of [-1, 1]) {
-    const ls = lamps.filter((l) => l.s === sd);
-    for (let i = 0; i < ls.length - 1; i++) {
-      const a = ls[i], b = ls[i + 1];
-      if (nearGate(a.z, b.z)) continue;
-      [[9.4, 0.9], [8.8, 1.1], [8.2, 1.3]].forEach((w) => cat(sd * 12.6, w[0], a.z, sd * 12.6, w[0], b.z, w[1]));
-      if (i % 3 === 0) cat(sd * 12.6, 8.8, a.z, sd * 18.9, 10.5, a.z, 0.5, 10);
-    }
-  }
   lamps.forEach((l, i) => {
     if (l.s < 0 && i % 8 === 0 && !nearGate(l.z, l.z + 19)) [9.4, 8.6].forEach((y) => cat(-12.6, y, l.z, 12.6, y, l.z + 19, 1.4, 24));
   });
-  const lan: V3[] = [], flg: V3[] = [];
+  const strung: Copy[] = [], hung: Copy[] = [], flg: V3[] = [];
   for (let z = 60; z > -2700; z -= 64) {
     if (nearGate(z, z)) continue;
     const y0 = 14, sag = 1.6;
     cat(-12.6, y0, z, 12.6, y0, z, sag, 24);
     for (let i = 1; i < 10; i++) {
       const t = i / 10;
-      lan.push([-12.6 + 25.2 * t, y0 - sag * 4 * t * (1 - t) - 0.8, z]);
+      strung.push({ at: [-12.6 + 25.2 * t, y0 - sag * 4 * t * (1 - t) - 0.8, z] });
     }
     // Vietnamese flags hang between the lanterns.
     for (let i = 1; i < 9; i++) {
@@ -357,21 +346,13 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
     }
   }
   tubes.forEach((b) => {
-    if (rnd() < 0.24) lan.push([b.s * 18.3, 4.4 + 3.4 * Math.floor(rnd() * Math.max(1, b.h / 3.4 - 2)), zOf(b) + R(-1, 1)]);
+    if (rnd() < 0.24) hung.push({ at: [b.s * 18.2, 2.54 + 3.45 * Math.floor(rnd() * Math.max(1, b.h / 3.4 - 2)), zOf(b) + R(-1, 1)], turn: (-b.s * Math.PI) / 2, size: [0.7, 0.7, 0.7] });
   });
   const wg = new T.BufferGeometry();
   wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3));
   scene.add(new T.LineSegments(wg, new T.LineBasicMaterial({ color: 0x241a30, transparent: true, opacity: 0.85 })));
-  const lg = new T.LatheGeometry([[0, -0.52], [0.2, -0.47], [0.38, -0.28], [0.45, 0], [0.38, 0.28], [0.2, 0.47], [0, 0.52]].map((a) => new T.Vector2(a[0], a[1])), 8);
-  const lanM = new T.InstancedMesh(lg, new T.MeshBasicMaterial({ color: 0xffffff }), lan.length);
-  const lcs = [[1.5, 1.05, 0.25], [1.5, 0.2, 0.15], [1.4, 0.3, 0.75], [0.8, 0.3, 1.4], [0.25, 0.7, 1.5], [0.3, 1.3, 0.5], [1.5, 0.65, 0.2]];
-  lan.forEach((a, i) => {
-    m.compose(p.set(a[0], a[1], a[2]), q.identity(), one);
-    lanM.setMatrixAt(i, m);
-    const c = lcs[(rnd() * lcs.length) | 0];
-    lanM.setColorAt(i, new T.Color(c[0], c[1], c[2]));
-  });
-  scene.add(shines(lanM));
+  const lcs: RGB[] = [[1.5, 1.05, 0.25], [1.5, 0.2, 0.15], [1.4, 0.3, 0.75], [0.8, 0.3, 1.4], [0.25, 0.7, 1.5], [0.3, 1.3, 0.5], [1.5, 0.65, 0.2]];
+  [...strung, ...hung].forEach((l) => (l.c = lcs[(rnd() * lcs.length) | 0]));
   // Red flag, yellow star; the cloth waves more towards its free (lower) edge.
   const fTex = canvasTex(300, 200, (fx) => {
     fx.fillStyle = '#DA251D';
@@ -463,7 +444,11 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
     for (let n = Math.round(b.d / 6.2), i = 0; i < n; i++) houses.push({ s: b.s, z: zOf(b) + ((i + 0.5) / n - 0.5) * b.d, w: 1, d: b.d / n, h: 5.4, c: [0.6, 0.6, 0.7], sells: some(['tech', 'clothes', 'cafe', 'grocery', 'gold', 'food', 'lounge']), sign: false, bay: true });
   const street = await buildHouses(scene, uni, fonts, glow, houses, slice);
   const crowd = await buildCrowd(scene, uni, street.thing, glow, houses, slice);
+  const lanterns = [new Row(lantern(false), street.thing, strung, 900), new Row(lantern(true), street.thing, hung)];
+  lanterns.forEach((w) => scene.add(shines(w.mesh)));
+  const wires = buildWires(scene, uni, street.thing, lamps.filter((l) => isLamp(l.s, l.z)));
   await slice();
+  await buildScreens(scene, uni, fonts, glow, front.map((b) => ({ ...b, z: zOf(b) })), slice);
 
   // The WHOAMI billboard over the start of the avenue.
   const hero = canvasTex(1024, 512, (g) => {
@@ -626,5 +611,5 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
   await slice();
   const track = await buildTrack(scene, dragon.uni, fonts, slice);
 
-  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track, rows: [...street.rows, ...crowd.rows], traffic: crowd.traffic, mirrors, glow };
+  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track, rows: [...street.rows, ...crowd.rows, ...lanterns, ...wires], traffic: crowd.traffic, mirrors, glow };
 }

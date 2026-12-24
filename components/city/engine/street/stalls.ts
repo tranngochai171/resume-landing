@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mkRng } from '../pure';
-import { box, type Part } from '../track';
+import { box, vehicle, type Part } from '../track';
 import type { RGB } from './light';
 import { limb } from './people';
 
@@ -106,4 +106,23 @@ export function shrub(): Part[] {
     out.push({ g, c: [0.04 + r() * 0.05, 0.13 + r() * 0.13, 0.04] });
   }
   return out;
+}
+
+/** A silk lantern, lit from inside. Its cord ends 0.8 above its middle, for the wires across the street; with `arm` at a bracket on the wall behind it (-z). */
+export function lantern(arm: boolean) {
+  const lathe = (pts: [number, number][], n: number) => new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), n), belly = lathe([[0.14, -0.5], [0.35, -0.32], [0.45, 0], [0.35, 0.32], [0.14, 0.5]], 16);
+  const g = vehicle([
+    { g: belly, c: [0.3, 0.3, 0.3], e: [1, 1, 1], paint: true, gloss: 0 },
+    ...[-0.53, 0.53].map((y): Part => ({ g: new T.CylinderGeometry(0.15, 0.15, 0.07, 8).translate(0, y, 0), c: [0.5, 0.3, 0.06], e: [0.16, 0.08, 0.01], gloss: 0.6 })),
+    { g: new T.CylinderGeometry(0.03, 0.06, 0.42, 6).translate(0, -0.78, 0), c: [0.6, 0.05, 0.03], e: [0.4, 0.03, 0.02], gloss: 0 },
+    { g: box(0.02, 0.26, 0.02, 0, 0.68, 0), c: [0.05, 0.04, 0.05] },
+    ...(arm ? [{ g: box(0.05, 0.05, 1.2, 0, 0.8, -0.55), c: [0.05, 0.05, 0.06] } as Part] : []),
+  ]);
+  // The silk is brightest round the middle, and darker along the ribs that hold it.
+  const { position: p, aE: e } = g.attributes;
+  for (let i = 0; i < belly.index!.count; i++) {
+    const rib = Math.round((Math.atan2(p.getX(i), p.getZ(i)) / Math.PI) * 8) % 2 === 0, k = (1.2 - 3 * p.getY(i) ** 2) * (rib ? 0.55 : 1);
+    e.setXYZ(i, k, k, k);
+  }
+  return g;
 }
