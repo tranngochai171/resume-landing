@@ -236,11 +236,11 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
 
               <div>
                 <div style={label(DIM)}>BUFFER</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                <div className="os-breach-buffer" style={{ display: 'grid', gridTemplateColumns: `repeat(${BUFFER},minmax(0,38px))`, gap: 6, marginTop: 10 }}>
                   {Array.from({ length: BUFFER }, (_, i) => {
                     const v = buffer[i];
                     return (
-                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 32, height: 30, padding: '0 7px', borderRadius: 3, fontFamily: MONO, fontSize: 12, border: `1px solid ${v ? 'rgba(0,229,255,.4)' : 'rgba(255,255,255,.1)'}`, background: v ? 'rgba(0,229,255,.08)' : 'transparent', color: v ? CYAN : '#3a3a52' }}>{v || '·'}</span>
+                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 30, borderRadius: 3, fontFamily: MONO, fontSize: 12, border: `1px solid ${v ? 'rgba(0,229,255,.4)' : 'rgba(255,255,255,.1)'}`, background: v ? 'rgba(0,229,255,.08)' : 'transparent', color: v ? CYAN : '#3a3a52' }}>{v || '·'}</span>
                     );
                   })}
                 </div>

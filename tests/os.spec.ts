@@ -42,4 +42,11 @@ test.describe('TOPY.OS page', () => {
     await openOs(page);
     await expect(page.locator('.os-footer')).toContainText('© 2027');
   });
+
+  test('the game keeps its nine code slots on one row', async ({ page }) => {
+    await openOs(page);
+    const tops = await page.locator('.os-breach-buffer > span').evaluateAll((slots) => slots.map((s) => Math.round(s.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(9);
+    expect(new Set(tops).size).toBe(1);
+  });
 });
