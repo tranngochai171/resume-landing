@@ -236,6 +236,15 @@ test.describe('Neon City (3D)', () => {
     for (const f of FILES) expect(html).toContain(`<h2 class="city-sec-label">[ ${f.n} // `);
   });
 
+  test('a shared link shows the name, the role and a real picture', async ({ page, request }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/Tran Ngoc Hai.*Senior Fullstack Developer/);
+    const picture = new URL((await page.locator('meta[property="og:image"]').getAttribute('content'))!).pathname;
+    expect(picture).toBe('/og-ride.jpg');
+    expect((await request.get(picture)).status()).toBe(200);
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /Tran Ngoc Hai, Senior Fullstack Developer/);
+  });
+
   test('the files tell the same facts as /os, in the server HTML', async ({ request }) => {
     const main = (await (await request.get('/')).text()).match(/<main[\s\S]*<\/main>/)![0];
     const facts = [...WORK.flatMap((w) => [w.title, w.org, ...w.bullets]), ...JOBS.flatMap((j) => [j.org, j.did]), ...STACK.flatMap((g) => g.items)];
