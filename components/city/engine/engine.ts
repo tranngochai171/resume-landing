@@ -271,6 +271,8 @@ export class Engine {
     scene.traverse((o) => {
       const m = (o as T.Mesh).material;
       for (const mt of Array.isArray(m) ? m : m ? [m] : []) {
+        // Two-sided see-through things get drawn twice, reworking their shader settings each time. Flat and glowing ones look the same in one go.
+        if ((o as T.Mesh).geometry instanceof T.PlaneGeometry || mt.blending === T.AdditiveBlending) mt.forceSinglePass = true;
         Object.values(mt).forEach((v) => v instanceof T.Texture && uploads.add(v));
         if (mt instanceof T.ShaderMaterial) Object.values(mt.uniforms).forEach((u) => u?.value instanceof T.Texture && uploads.add(u.value));
       }
