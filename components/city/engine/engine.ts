@@ -286,6 +286,9 @@ export class Engine {
     if (this.dead) return;
     ride.catch((e) => e !== CANCELLED && console.warn('[city] warm-up', e));
     const slots = this.slots;
+    // Put everything that moves in its place before the surroundings are photographed for the metal: until then all flying cars stand on the very spot the picture is taken from.
+    intro(this, 0, 0);
+    animateWorld(this, 0, 0);
     textures
       .then((t) => applyAssets(r, scene, this.w.uni, slots, t, this.ck.ck, () => this.dead))
       .then((res) => {
