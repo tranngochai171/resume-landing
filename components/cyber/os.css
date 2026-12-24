@@ -189,6 +189,7 @@ html:has(.os) {
 /* Glitch copies: ::before (pink) and ::after (cyan) of one empty layer placed before the real text. */
 .os-title .glitch, .os-boot-title .glitch { position: absolute; inset: 0; }
 .os-title .glitch::before, .os-title .glitch::after, .os-boot-title .glitch::before, .os-boot-title .glitch::after { content: attr(data-text); position: absolute; inset: 0; white-space: pre-line; mix-blend-mode: screen; }
+.os-title .glitch { text-shadow: none; } /* the copies are clipped to their box, which would cut the glow into a hard-edged rectangle */
 .os-title .glitch::before { color: var(--pink); animation: os-glitchA 3.6s steps(1) infinite; }
 .os-title .glitch::after { color: var(--cyan); animation: os-glitchB 3.6s steps(1) infinite; }
 .os-title .base { position: relative; }
