@@ -10,6 +10,7 @@ import { khueVanCac } from './khueVanCac';
 import { Kit } from './kit';
 import { ngoMon } from './ngoMon';
 import type { GateMaterials } from './paint';
+import { inHall, SELLERS } from './stalls';
 
 const mat = () => new T.MeshStandardMaterial();
 /** The gates only need to tell materials apart here; painting the real ones takes a browser. */
@@ -80,6 +81,29 @@ const points = (meshes: T.Mesh[], step: number, fn: (at: T.Vector3) => void) => 
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) fn(at.set(0, 0, 0).addScaledVector(a, i / n).addScaledVector(b, j / n).addScaledVector(c, 1 - (i + j) / n));
   });
 };
+
+describe('the hall of Chợ Bến Thành', () => {
+  it.each([['left', -1], ['right', 1]])('has real goods in the stalls on the %s, behind the line of the wall', async (_, side) => {
+    const hall = await built((k) => benThanh(k, mats())), ray = new T.Raycaster(), depths: number[] = [];
+    for (let z = 2.8; z > -17.6; z -= 0.3) {
+      ray.set(new T.Vector3(0, 1.3, z), new T.Vector3(side, 0, 0));
+      depths.push(ray.intersectObjects(hall)[0].distance);
+    }
+    expect(Math.min(...depths)).toBeGreaterThan(8);
+    expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(1);
+  });
+
+  it('leaves a free spot for everybody who sells there', async () => {
+    const hall = await built((k) => benThanh(k, mats())), ray = new T.Raycaster();
+    for (const side of [-1, 1])
+      for (const { who, stall, x, z } of SELLERS)
+        for (const [dx, dz] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]]) {
+          const [across, along] = inHall(side, stall, x + dx, z + dz);
+          ray.set(new T.Vector3(across, 1.9, along), new T.Vector3(0, -1, 0));
+          expect(ray.intersectObjects(hall).map((h) => h.point.toArray()), who).toEqual([]);
+        }
+  });
+});
 
 describe.each([
   { name: 'Ngọ Môn', z: -250, make: ngoMon },

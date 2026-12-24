@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CPS } from '../../data';
 import { fetchArms } from '../arms';
 import { isLamp, nearGate, onSquare, OPEN } from '../gates/plan';
+import { inHall, SELLERS } from '../gates/stalls';
 import { readModel } from '../models';
 import { laneLimit } from '../pure';
 import type { Uni } from '../world';
@@ -149,13 +151,18 @@ describe('the pavements', async () => {
       });
   });
 
-  it('keep everybody off the road and the squares, whatever they do', () => {
-    const seen = new Set<string>();
+  it('keep everybody off the road and the squares, whatever they do, except those who sell in the market hall', () => {
+    const seen = new Set<string>(), selling = new Set<string>(), place = (x: number, z: number) => `${x.toFixed(2)}, ${z.toFixed(2)}`;
+    const stalls = [-1, 1].flatMap((s) => SELLERS.map(({ stall, x, z }) => { const [across, along] = inHall(s, stall, x, z); return place(across, CPS[4].z + along); }));
     for (let z = 300; z > -3050; z -= 100) {
       people.forEach((r) => r.move(z, 60));
       for (const { x, z: at, does } of everybody(people.map((r) => r.mesh))) {
         if (!does) throw new Error(`nothing to do at ${x}, ${at}`);
         seen.add(does);
+        if (stalls.includes(place(x, at))) {
+          selling.add(place(x, at));
+          continue;
+        }
         const [far, wide] = cast.about.clips[does][3] ? [STROLL / 2 + BEND, BEND] : [0, 0];
         if (Math.abs(x) - wide - 0.3 < KERB) throw new Error(`on the road at ${x}, ${at}`);
         if (OPEN.some((o) => at - far < o.from && at + far > o.to)) throw new Error(`on a square at ${x}, ${at}`);
@@ -163,6 +170,7 @@ describe('the pavements', async () => {
     }
     expect([...WOMEN, ...MEN].filter((who) => !cast.about.meshes[who])).toEqual([]);
     expect(seen.size).toBeGreaterThan(9);
+    expect(selling.size).toBe(stalls.length);
   });
 
   it('put somebody on every scooter under way, once people are there', () => {

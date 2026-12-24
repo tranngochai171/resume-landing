@@ -8,8 +8,8 @@ export type Lamp = [at: V3, c: V3, reach: number];
 export type RoofMats = Record<'tile' | 'ends' | 'under' | 'cap', T.Material>;
 /** Carved scrollwork, drawn flat: strokes of [thickness at the start, at the end, x, y, x, y, ...]. */
 export type Art = number[][];
-/** An opening in a wall: centre, width, height of its straight sides, rise of the arch on top (0 = square). */
-export type Hole = [x: number, w: number, h: number, rise: number];
+/** An opening in a wall: centre, width, height of its straight sides, rise of the arch on top (0 = square), how far up its sides are open too. */
+export type Hole = [x: number, w: number, h: number, rise: number, open?: number];
 
 /** A surface over u, v in 0..1: position and texture place (x, y, z, s, t). */
 type Surface = (u: number, v: number) => number[];
@@ -141,7 +141,7 @@ export class Kit {
         });
     };
     let at = x0;
-    for (const [cx, w, h, rise] of holes) {
+    for (const [cx, w, h, rise, open = 0] of holes) {
       const a = cx - w / 2, b = cx + w / 2, nx = rise ? 16 : cells(w, cell), nz = cells(D, cell), hy = top(cx) - h - rise;
       /** Across the opening from left to right, closer together where the arch is steep. */
       const over = (u: number) => (rise ? -Math.cos(u * Math.PI) : u * 2 - 1) * (w / 2);
@@ -152,7 +152,7 @@ export class Kit {
           return [cx + x, y, s > 0 ? z1 : z0, cx + x, y];
         });
       this.sheet(lining, nx, nz, (u, v) => [cx + over(u), h + arc(over(u), w, rise), z0 + v * D, cx + over(u), v * D]);
-      for (const s of [1, -1]) this.sheet(lining, nz, cells(h, cell), (u, v) => [s > 0 ? a : b, v * h, s > 0 ? z1 - u * D : z0 + u * D, u * D, v * h]);
+      for (const s of [1, -1]) this.sheet(lining, nz, cells(h - open, cell), (u, v) => [s > 0 ? a : b, open + v * (h - open), s > 0 ? z1 - u * D : z0 + u * D, u * D, open + v * (h - open)]);
       at = b;
     }
     if (x1 > at) face(at, x1, () => 0);

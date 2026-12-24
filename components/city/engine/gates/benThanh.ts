@@ -1,11 +1,14 @@
 import type { Kit, V3 } from './kit';
 import { specks, type GateMaterials } from './paint';
 import { palm, tree } from './props';
+import { ROW, stalls } from './stalls';
 
 type Piece = [number, number, number, number];
 
 /** Pieces of the gate's own picture, [s, t, width, height] from the lower left corner. */
-const FACE: Piece = [0, 0.5, 0.25, 0.5], SHOP: Piece = [0.25, 0.5, 0.25, 0.5], STALLS: Piece = [0.5, 0.5, 0.5, 0.5], WAVES: Piece = [0, 0.375, 0.25, 0.125], LOUVRE: Piece = [0, 0.3125, 0.25, 0.0625], RELIEF: Piece = [0.25, 0.25, 0.125, 0.25], TILE: Piece = [0.375, 0.25, 0.125, 0.25], POSTERS: Piece[] = [[0.625, 0.25, 0.09375, 0.25], [0.71875, 0.25, 0.09375, 0.25]], FLAG: Piece = [0.8125, 0.25, 0.1875, 0.25], TET: Piece[] = [[0.5, 0, 0.0625, 0.5], [0.5625, 0, 0.0625, 0.5]];
+const FACE: Piece = [0, 0.5, 0.25, 0.5], SHOP: Piece = [0.25, 0.5, 0.25, 0.5], WAVES: Piece = [0, 0.375, 0.25, 0.125], LOUVRE: Piece = [0, 0.3125, 0.25, 0.0625], RELIEF: Piece = [0.25, 0.25, 0.125, 0.25], TILE: Piece = [0.375, 0.25, 0.125, 0.25], POSTERS: Piece[] = [[0.625, 0.25, 0.09375, 0.25], [0.71875, 0.25, 0.09375, 0.25]], FLAG: Piece = [0.8125, 0.25, 0.1875, 0.25], TET: Piece[] = [[0.5, 0, 0.0625, 0.5], [0.5625, 0, 0.0625, 0.5]];
+/** The stalls in the hall: the sign over each one and the shelves at its back. */
+const sign = (i: number): Piece => [0.5 + (i % 2) * 0.25, 0.8828 - ((i / 2) | 0) * 0.1172, 0.25, 0.1172], shelves = (i: number): Piece => [0.502 + i * 0.0833, 0.502, 0.079, 0.144];
 /** A plain patch of pennant colour. */
 const patch = (i: number): Piece => [0.008 + i * 0.03125, 0.258, 0.0156, 0.04];
 
@@ -69,25 +72,27 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, r: () => number
     rect('#0b0a0c', x + 4, 205, 20, 6);
     disc('#ffe9b8', x - 6, 212, 3);
   }
-  // Stalls along the hall you ride through: signs, strings of lamps, goods hanging and piled up.
-  rect('#2a1a12', 512, 0, 512, 256);
-  for (let i = 0; i < 6; i++) {
-    const x = 512 + i * 85.3;
-    rect('#e9b765', x + 5, 56, 75, 120);
-    for (let k = 0; k < 90; k++) {
-      const w = 5 + r() * 9;
-      rect(pick(GOODS), x + 6 + r() * (72 - w), 58 + r() * 104, w, 5 + r() * 14);
+  // Stalls along the hall you ride through: their signs, and the shelves behind the goods.
+  ([['TRÁI CÂY', '#1d6b3a', '#ffe98a'], ['GỐM SỨ', '#1f4f9c', '#f2f6ff'], ['ÁO DÀI', '#a8245f', '#ffe9f2'], ['CÀ PHÊ', '#4a2412', '#ffdf9e'], ['LỤA', '#5b2a86', '#ffd76a'], ['BÁNH MÌ', '#b3202a', '#fff0b0']] as const).forEach(([text, back, ink], i) => {
+    const x = 512 + (i % 2) * 256, y = ((i / 2) | 0) * 60;
+    rect(back, x, y, 256, 60);
+    g.strokeStyle = ink;
+    g.lineWidth = 2;
+    g.strokeRect(x + 6, y + 6, 244, 48);
+    g.fillStyle = ink;
+    g.font = '700 38px Arial, sans-serif';
+    g.fillText(text, x + 128, y + 32);
+    const bx = 512 + i * 85.3, tones = [['#7a4a22', '#8c2f1c', '#4d6b2a'], ['#dfe4ee', '#6f8fce', '#c9d3e6'], ['#8a2a52', '#c9a24a', '#3a5f9c'], ['#5a3018', '#8a5a2c', '#c9a878'], ['#a02a4a', '#3f6fae', '#c78a2a'], ['#b0452a', '#d9c08a', '#3f6b4a']][i];
+    rect('#1c120c', bx, 180, 86, 76);
+    for (let j = 0; j < 5; j++) {
+      for (let q = bx + 2; q < bx + 80; ) {
+        const w = 3 + r() * 6, h = 6 + r() * 5;
+        rect(tones[(r() * 3) | 0], q, 193 + j * 14 - h, w, h);
+        q += w + 0.8;
+      }
+      rect('#4a2f1c', bx, 193 + j * 14, 86, 2);
     }
-    rect(pick(['#1f5f4a', '#a3202a', '#224d8f', '#7a2f6d']), x + 3, 26, 79, 28);
-    g.fillStyle = '#ffe7a6';
-    g.font = '700 17px Arial, sans-serif';
-    g.fillText(['CÀ PHÊ', 'BÁNH MÌ', 'ÁO DÀI', 'TRÁI CÂY', 'GỐM SỨ', 'LỤA'][i], x + 42.6, 41);
-    for (let k = 0; k < 5; k++) disc('#fff3cf', x + 12 + k * 15, 64, 4);
-    // Fruit and boxes piled up on the counter.
-    for (let j = 0; j < 4; j++) for (let k = 0; k < 9 - (j % 2); k++) disc(pick(GOODS), x + 9 + (j % 2) * 4 + k * 8.4, 186 + j * 9, 5.6);
-    rect('#7a4526', x + 3, 218, 79, 38);
-    rect('#5a3019', x, 20, 5, 236);
-  }
+  });
   // Openwork of the blocks: white waves over dark.
   rect('#ddd8c9', 0, 256, 256, 64);
   for (let i = 0; i < 4; i++) {
@@ -199,7 +204,7 @@ export function benThanh(k: Kit, m: GateMaterials) {
   const cream = m.plaster(0xb8a26c, 19), ochre = m.plaster(0xb98a35), bronze = m.plaster(0x6b5230), pot = m.plaster(0x94482c), bark = m.plaster(0x5a4636), { lime } = m;
   const roof = { ...m.roof(0xd0603a, 0xc96a45), under: lime, cap: m.plaster(0x9a4a2c) }, halls = m.roof(0x9c3a30, 0x8a4038, m.plaster(0x7a3028));
   // Front and back of the middle block, its half width and height; half the arch and its straight sides; the side blocks and the arcades.
-  const F = 5, B = -19, X = 15.3, H = 22.4, A = 8, S = 8.2, XS = 35.6, HS = 17, FS = 3.4, HA = 11.6;
+  const F = 5, B = -19, X = 15.3, H = 22.4, A = ROW.x, S = 8.2, XS = 35.6, HS = 17, FS = 3.4, HA = 11.6;
   // The tower: half its width, its middle and half its depth, cornice, eaves.
   const TX = 10.9, TZ = -9.5, TD = 9.4, CORNICE = 36.4, EAVE = 40.2, CLOCK = 30.4;
 
@@ -218,8 +223,8 @@ export function benThanh(k: Kit, m: GateMaterials) {
   k.lamp([0, H + 3, B - 6], [0.42, 0.35, 0.27], 20);
   for (const z of [1, -7, -15]) k.lamp([0, 9.5, z], [0.62, 0.48, 0.3], 11.5);
 
-  // The middle block with the arch, stalls along the hall behind it, ribs and lamps under its vault.
-  k.wall(cream, -X, X, B, F, () => H, [[0, 2 * A, S, A]]);
+  // The middle block with the arch, open to the stalls along the hall behind it, ribs and lamps under its vault.
+  k.wall(cream, -X, X, B, F, () => H, [[0, 2 * A, S, A, ROW.h]]);
   const bow = (R: number, z: number): V3[] => Array.from({ length: 13 }, (_, i): V3 => [-Math.cos((i / 12) * Math.PI) * R, S + Math.sin((i / 12) * Math.PI) * R, z]);
   k.tube(lime, [[-A - 0.3, 0, F + 0.05], [-A - 0.3, 4, F + 0.05], ...bow(A + 0.3, F + 0.05), [A + 0.3, 4, F + 0.05], [A + 0.3, 0, F + 0.05]], 0.3, 0.3, 5, 34);
   for (const z of [2, -3, -8, -13, -18]) k.tube(ochre, bow(A - 0.15, z), 0.34, 0.34, 4, 14);
@@ -227,7 +232,11 @@ export function benThanh(k: Kit, m: GateMaterials) {
     k.light([2.2, 1.7, 0.95], () => k.turned(m.glow, 0, S + 5.6, z, [[0, -0.3], [0.55, -0.1], [0.5, 0.15], [0, 0.4]], 7));
     k.tube(bronze, [[0, S + 5.9, z], [0, S + A, z]], 0.06, 0.06, 4, 1);
   }
-  for (const s of [-1, 1]) k.panel(pic, STALLS, 21, 6.6, s * (A - 0.04), 3.5, -7.4, (-s * Math.PI) / 2);
+  const near = ROW.z + (ROW.n * ROW.w) / 2, far = near - ROW.n * ROW.w;
+  for (const s of [-1, 1]) {
+    k.put(s * A, 0, ROW.z, (-s * Math.PI) / 2, () => stalls(k, m, pic, sign, shelves));
+    for (const [z0, z1] of [[B, far], [near, F - 0.05]]) k.box(cream, ROW.d, ROW.h, z1 - z0, s * (A + ROW.d / 2), ROW.h / 2, (z0 + z1) / 2);
+  }
   k.box(lime, 3.5, 4.8, 0.3, 0, 19.4, F);
   k.panel(pic, RELIEF, 3.1, 4.4, 0, 19.4, F + 0.17);
   k.box(lime, 2 * X + 0.6, 0.45, 1.1, 0, H + 0.1, F - 0.3);
