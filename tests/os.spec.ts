@@ -126,4 +126,16 @@ test.describe('TOPY.OS page', () => {
     expect(await page.locator('.os-gates, .os-screen, .os-ticker').evaluateAll((all) => all.flatMap((el) => el.getAnimations({ subtree: true })).filter((a) => a.effect?.getTiming().iterations === Infinity).length)).toBe(0);
     await context.close();
   });
+
+  test('the terminal opens on an answer and takes taps', async ({ page }) => {
+    await openOs(page);
+    const term = page.locator('.os-term');
+    await term.scrollIntoViewIfNeeded();
+    await expect(term).toContainText('senior fullstack developer');
+    await expect(term.getByRole('log')).toHaveAttribute('aria-live', 'off'); // the opening lines are not read out loud
+    await term.getByRole('button', { name: 'cat nestwell.dossier' }).click();
+    await expect(term).toContainText('NESTWELL');
+    await expect(term.getByRole('log')).toHaveAttribute('aria-live', 'polite');
+    await expect(term).toContainText('impact:');
+  });
 });
