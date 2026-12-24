@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { CPS } from '../data';
+import { chuaCau } from './gates/chuaCau';
+import { khueVanCac } from './gates/khueVanCac';
 import { Kit } from './gates/kit';
 import { ngoMon } from './gates/ngoMon';
 import { gateMaterials } from './gates/paint';
@@ -397,153 +399,13 @@ export async function buildGates(scene: T.Scene, { rnd, addSign, fonts, uni }: C
       hy = ngoMon(k, mats).hy;
       await k.build(g, slice);
     } else if (cp.id === 'work') {
-      // Chùa Cầu: the arched covered bridge on stone piers, with its little temple jutting out of the middle.
-      const XL = 19, yD = (x: number) => 8.9 + 1.2 * (1 - (x / XL) ** 2), yD0 = yD(0);
-      const bTile = tMat('#8c4c2e', 0x3a2418), yWall = pMat('#d9a93e', 0x3a2c10);
-      for (const sx of [-1, 1]) {
-        sbox(6.4, 9.2, 7, sx * 16.4, 4.6, 0);
-        sbox(7, 0.6, 7.6, sx * 16.4, 0.3, 0);
-        for (const sz of [-1, 1]) door(1.3, 2.6, sx * 16.4, 0.6, sz * 3.52, sz < 0);
-        arch(sx * 16.4, 2.6, 4.6, 3.56, lW);
-      }
-      const NSg = 20;
-      for (let k = 0; k < NSg; k++) {
-        const x0 = -XL + (2 * XL * k) / NSg, x1 = -XL + (2 * XL * (k + 1)) / NSg, xm = (x0 + x1) / 2, y0 = yD(x0), y1 = yD(x1), ym = (y0 + y1) / 2, len = Math.hypot(x1 - x0, y1 - y0) + 0.05, ang = Math.atan2(y1 - y0, x1 - x0);
-        const rz = (o: T.Mesh) => (o.rotation.z = ang);
-        rz(box(len, 0.9, 5.4, xm, ym - 0.45, 0, woodDk));
-        rz(box(len, 0.25, 5.2, xm, ym + 0.12, 0, woodM));
-        for (const sz of [-1, 1]) {
-          if (sz > 0 && Math.abs(xm) < 3.6) continue;
-          rz(box(len, 1.0, 0.15, xm, ym + 0.7, sz * 2.55, panelM));
-        }
-        for (const sz of [-1, 1]) rz(box(len, 0.5, 0.36, xm, ym + 3.4, sz * 2.55, woodDk));
-      }
-      poly(
-        Array.from({ length: 31 }, (_, i): P3 => {
-          const x = -XL + (2 * XL * i) / 30;
-          return [x, yD(x) - 0.92, 2.72];
-        }),
-        lW,
-      );
-      for (let x = -18; x <= 18.01; x += 1.9) box(0.3, 0.35, 5.6, x, yD(x) - 1.05, 0, woodDk);
-      for (let x = -18; x <= 18.01; x += 2.25)
-        for (const sz of [-1, 1]) {
-          if (sz > 0 && Math.abs(x) < 3.4) continue;
-          cols.push([x, sz * 2.55, yD(x), 3.2]);
-        }
-      gableRoof(g, -XL - 1.2, XL + 1.2, (x) => yD(x) + 3.35, 2.1, 3.7, bTile, 36, lW, yWall);
-      // The temple that juts out of the bridge.
-      sbox(6.8, 3.1, 5, 0, yD0 + 1.55, 5.1, yWall);
-      box(7.6, 0.6, 5.8, 0, yD0 - 0.3, 5.1, woodDk);
-      for (const sx of [-1, 1]) tube([V(sx * 3, yD0 - 2.6, 2.7), V(sx * 3, yD0 - 0.6, 3.2), V(sx * 3, yD0 - 0.55, 7.6)], 0.2, woodDk);
-      box(3.2, 2.6, 0.14, 0, yD0 + 1.3, 7.62, redLac);
-      for (let x = -1.4; x <= 1.41; x += 0.4) poly([[x, yD0 + 0.1, 7.7], [x, yD0 + 2.55, 7.7]], lW);
-      for (const sx of [-1, 1]) {
-        const wx = sx * 2.35;
-        box(1.1, 1.1, 0.1, wx, yD0 + 1.9, 7.62, darkM);
-        poly([[wx - 0.55, yD0 + 1.35, 7.68], [wx + 0.55, yD0 + 1.35, 7.68], [wx + 0.55, yD0 + 2.45, 7.68], [wx - 0.55, yD0 + 2.45, 7.68], [wx - 0.55, yD0 + 1.35, 7.68]], lW);
-      }
-      const pent = box(7.9, 0.16, 1.7, 0, yD0 + 3.05, 8.25, bTile);
-      pent.rotation.x = 0.38;
-      const tg = new T.Group();
-      tg.rotation.y = Math.PI / 2;
-      g.add(tg);
-      gableRoof(tg, -8.9, -0.5, () => yD0 + 3.0, 1.9, 4.3, bTile, 8, lW, yWall, [true, false]);
-      addSign('LAI VIỄN KIỀU', '#ffc53d', false, 4.2, 0.85, 0, yD0 + 3.75, cp.z + 8.42, 0);
-      addSign('CHÙA CẦU', '#ffc53d', false, 5, 1.15, 0, yD0 - 1.2, cp.z + 8.02, 0);
-      for (let x = -15; x <= 15.01; x += 3)
-        for (const sz of [-1, 1]) {
-          if (sz > 0 && Math.abs(x) < 4.8) continue;
-          lantern(x, yD(x) + 2.45, sz * 3.15);
-        }
-      lantern(-2.6, yD0 + 2.2, 8.5);
-      lantern(2.6, yD0 + 2.2, 8.5);
-      flush(woodDk);
-      hy = 24;
+      const k = new Kit();
+      hy = chuaCau(k, mats).hy;
+      await k.build(g, slice);
     } else if (cp.id === 'ledger') {
-      // Khuê Văn Các: four white-plastered pillars, a balustraded terrace, the red pavilion with four sun windows.
-      const dTile = tMat('#76503e', 0x2a1a14), wWall = pMat('#d8d0bf', 0x2c2a26), pShade = pMat('#b8ae9a', 0x221f1a), oWall = pMat('#bca57a', 0x2a2214);
-      const PX = 12, PZ = 9;
-      for (const x of [-PX, PX])
-        for (const z of [-PZ, PZ]) {
-          sbox(4.2, 1.2, 4.2, x, 0.6, z);
-          sbox(3.4, 0.5, 3.4, x, 1.45, z, wWall);
-          sbox(2.8, 10.6, 2.8, x, 7, z, wWall);
-          sbox(3.4, 0.5, 3.4, x, 12.55, z, wWall);
-          sbox(3.8, 0.45, 3.8, x, 13.02, z, wWall);
-          for (const [dx, dz, ry] of [[0, 1, 0], [0, -1, 0], [1, 0, Math.PI / 2], [-1, 0, Math.PI / 2]]) {
-            const pn = box(1.9, 8.2, 0.1, x + dx * 1.43, 7.2, z + dz * 1.43, pShade);
-            pn.rotation.y = ry;
-          }
-        }
-      for (const z of [-PZ, PZ]) box(2 * PX + 3.8, 1.1, 1.6, 0, 13.8, z, redLac);
-      for (const x of [-PX, PX]) box(1.6, 1.1, 2 * PZ + 3.8, x, 13.8, 0, redLac);
-      box(29, 0.5, 25, 0, 14.6, 0, woodDk);
-      const sof = new T.Mesh(new T.PlaneGeometry(29, 25), soffit);
-      sof.rotation.x = -Math.PI / 2;
-      sof.position.y = 14.33;
-      g.add(sof);
-      const bal: P3[] = [];
-      for (let x = -14.1; x <= 14.11; x += 0.7) bal.push([x, 15.35, 12.1], [x, 15.35, -12.1]);
-      for (let z = -11.4; z <= 11.41; z += 0.7) bal.push([14.1, 15.35, z], [-14.1, 15.35, z]);
-      inst(new T.BoxGeometry(0.14, 1, 0.14), redLac, bal);
-      for (const y of [14.95, 15.88]) {
-        for (const z of [-12.1, 12.1]) box(28.4, 0.16, 0.2, 0, y, z, redLac);
-        for (const x of [-14.1, 14.1]) box(0.2, 0.16, 24.4, x, y, 0, redLac);
-      }
-      poly([[-14.2, 15.98, 12.2], [14.2, 15.98, 12.2], [14.2, 15.98, -12.2], [-14.2, 15.98, -12.2], [-14.2, 15.98, 12.2]], lW);
-      const by0 = 14.85, BH = 6.6;
-      box(16, BH, 16, 0, by0 + BH / 2, 0, redLac);
-      box(16.5, 0.6, 16.5, 0, by0 + BH - 0.3, 0, woodDk);
-      const latP: number[] = [];
-      for (let x = -1.6; x <= 1.61; x += 0.4) latP.push(x, -2.2, 0, x, 2.2, 0);
-      for (let y = -2.2; y <= 2.21; y += 0.55) latP.push(-1.6, y, 0, 1.6, y, 0);
-      const latG = new T.BufferGeometry();
-      latG.setAttribute('position', new T.Float32BufferAttribute(latP, 3));
-      const lWd = LM_([0.5, 0.24, 0.1]);
-      for (const [nx, nz, ry] of DIRS) {
-        for (const off of [-5.9, 5.9]) {
-          const px = nz ? off : nx * 8.08, pz = nz ? nz * 8.08 : off;
-          const pn = box(3.4, 4.6, 0.12, px, by0 + 2.9, pz, panelM);
-          pn.rotation.y = ry;
-          const ln = new T.LineSegments(latG, lWd);
-          ln.position.set(px + nx * 0.08, by0 + 2.9, pz + nz * 0.08);
-          ln.rotation.y = ry;
-          g.add(ln);
-        }
-        const dk = new T.Mesh(new T.CircleGeometry(2.25, 32), darkM);
-        dk.position.set(nx * 8.04, by0 + 2.9, nz * 8.04);
-        dk.rotation.y = ry;
-        g.add(dk);
-        sunWindow(nx * 8.1, by0 + 2.9, nz * 8.1, ry);
-        for (const t of [-8, -3.9, 3.9]) cols.push([nz ? t : nx * 8, nz ? nz * 8 : t, by0, BH, 1.35]);
-      }
-      addSign('KHUÊ VĂN CÁC', '#ffc53d', false, 7, 1.2, 0, 13.8, cp.z + 9.86, 0);
-      tRoof(24, 24, 2.2, 0, by0 + BH - 0.1, 0, dTile, lG);
-      box(10, 3, 10, 0, 23.5, 0, redLac);
-      box(10.4, 0.4, 10.4, 0, 24.85, 0, woodDk);
-      for (const [nx, nz, ry] of DIRS) {
-        const ln = new T.LineSegments(latG, lWd);
-        ln.scale.set(1.6, 0.5, 1);
-        ln.position.set(nx * 5.06, 23.4, nz * 5.06);
-        ln.rotation.y = ry;
-        g.add(ln);
-      }
-      tRoof(16, 16, 3, 0, 24.9, 0, dTile, lG, 'moon');
-      // Side gates and the low courtyard walls.
-      for (const sx of [-1, 1]) {
-        sbox(6, 6.4, 2.6, sx * 22, 3.2, 0, oWall);
-        for (const sz of [-1, 1]) door(1.2, 2.8, sx * 22, 0.05, sz * 1.32, sz < 0);
-        arch(sx * 22, 2.4, 4.4, 1.36, lW);
-        tRoof(8.2, 4.6, 1.5, sx * 22, 6.4, 0, dTile, lGr);
-        sbox(4.8, 3.4, 0.9, sx * 16.6, 1.7, 0, oWall);
-        box(5, 0.35, 1.3, sx * 16.6, 3.57, 0, dTile);
-        sbox(14, 3.4, 0.9, sx * 32, 1.7, 0, oWall);
-        box(14.2, 0.35, 1.3, sx * 32, 3.57, 0, dTile);
-      }
-      [-9, -3, 3, 9].forEach((x) => lantern(x, 13.3, 12.2));
-      flush(redLac);
-      hy = 36;
+      const k = new Kit();
+      hy = khueVanCac(k, mats).hy;
+      await k.build(g, slice);
     } else if (cp.id === 'stack') {
       // Cầu Rồng: golden steel ribs roll along both kerbs in three waves, and an arch the dragon flies through.
       const steel = new T.MeshStandardMaterial({ color: 0xe2a838, emissive: 0x54320a, roughness: 0.4, metalness: 0.2 });

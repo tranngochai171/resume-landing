@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
 import { laneLimit } from '../pure';
+import { chuaCau } from './chuaCau';
+import { khueVanCac } from './khueVanCac';
 import { Kit } from './kit';
 import { ngoMon } from './ngoMon';
 import type { GateMaterials } from './paint';
@@ -8,8 +10,8 @@ import type { GateMaterials } from './paint';
 const mat = () => new T.MeshStandardMaterial();
 /** The gates only need to tell materials apart here; painting the real ones takes a browser. */
 const mats = () => {
-  const cap = mat(), under = mat();
-  return { roof: () => ({ tile: mat(), ends: mat(), under, cap }), cap, under, plaster: mat, mosaic: mat, ashlar: mat, brick: mat, stone: mat(), slabs: mat(), glow: new T.MeshBasicMaterial(), pieces: mat } as unknown as GateMaterials;
+  const cap = mat(), under = mat(), roof = () => ({ tile: mat(), ends: mat(), under, cap });
+  return { roof, hoiAn: roof(), cap, under, lime: mat(), leaf: mat(), leaves: mat(), water: mat(), plaster: mat, mosaic: mat, ashlar: mat, brick: mat, stone: mat(), slabs: mat(), glow: new T.MeshBasicMaterial(), pieces: mat } as unknown as GateMaterials;
 };
 const built = async (make: (k: Kit) => void) => {
   const k = new Kit(), g = new T.Group();
@@ -66,7 +68,11 @@ describe('kit', () => {
   });
 });
 
-describe.each([{ name: 'Ngọ Môn', z: -250, make: ngoMon }])('$name', ({ z, make }) => {
+describe.each([
+  { name: 'Ngọ Môn', z: -250, make: ngoMon },
+  { name: 'Chùa Cầu', z: -750, make: chuaCau },
+  { name: 'Khuê Văn Các', z: -1250, make: khueVanCac },
+])('$name', ({ z, make }) => {
   let hy = 0;
   const gate = built((k) => (hy = make(k, mats()).hy));
 

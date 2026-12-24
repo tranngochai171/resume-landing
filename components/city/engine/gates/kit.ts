@@ -118,12 +118,12 @@ export class Kit {
     });
   }
 
-  /** Scrollwork `s` times its drawn size standing at x, y, z; `turn` 0 shows its face to the rider, `flip` -1 mirrors it. */
-  carve(mt: T.Material, art: Art, x: number, y: number, z: number, s = 1, flip = 1, turn = 0) {
+  /** Scrollwork `s` times its drawn size standing at x, y, z; `turn` 0 shows its face to the rider, `flip` -1 mirrors it, `slope` is that of the ridge below. */
+  carve(mt: T.Material, art: Art, x: number, y: number, z: number, s = 1, flip = 1, turn = 0, slope = 0) {
     this.put(x, y, z, turn, () => {
       for (const [r0, r1, ...xy] of art) {
         const pts: V3[] = [];
-        for (let k = 0; k < xy.length; k += 2) pts.push([xy[k] * s * flip, xy[k + 1] * s, 0]);
+        for (let k = 0; k < xy.length; k += 2) pts.push([xy[k] * s * flip, (xy[k + 1] + xy[k] * flip * slope) * s, 0]);
         this.tube(mt, pts, r0 * s, r1 * s, 5, (pts.length - 1) * 2);
       }
     });

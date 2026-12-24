@@ -9,9 +9,16 @@ type Draw = (g: CanvasRenderingContext2D, W: number, H: number, r: () => number)
 /** Painted colours are used as they are, like everything else in the city (the lens grades them). */
 const raw = (hex: number) => new T.Color().setHex(hex, T.LinearSRGBColorSpace);
 
-/** The kit works out the night lighting per corner (`vColor`); it falls on the painted surface like a lamp would. Real lights (the bike's, the dragon's fire) come on top. */
+/**
+ * The kit works out the night lighting per corner (`vColor`); it falls on the painted surface like a lamp would.
+ * Real lights (the bike's, the dragon's fire) come on top, but weakly: the headlight does not fade with distance and
+ * would turn every pale wall ahead white.
+ */
 const nightLit = (s: { fragmentShader: string }) => {
-  s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=diffuseColor.rgb*vColor.rgb;');
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <color_fragment>', '')
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=diffuseColor.rgb*vColor.rgb;')
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse*=.3;reflectedLight.directSpecular*=.3;');
 };
 
 /** A painted surface whose picture (w x h pixels) covers `size` world units, tinted `color`. */
@@ -171,6 +178,52 @@ const mosaic: Draw = (g, W, H, r) => {
   }
 };
 
+/** The roofs of Hội An: courses of terracotta tiles between white ribs of mortar, four ribs across. */
+const ribs: Draw = (g, W, H, r) => {
+  const w = W / 4, m = 8, h = H / m;
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < m; j++) {
+      const c = g.createLinearGradient(0, j * h, 0, (j + 1) * h), v = 0.72 + r() * 0.28, tone = (k: number) => `rgb(${(178 * v * k) | 0},${(82 * v * k) | 0},${(52 * v * k) | 0})`;
+      c.addColorStop(0, tone(0.3));
+      c.addColorStop(0.18, tone(0.85));
+      c.addColorStop(1, tone(1.05));
+      g.fillStyle = c;
+      g.fillRect(i * w, j * h, w + 1, h + 1);
+    }
+    const c = g.createLinearGradient((i + 0.32) * w, 0, (i + 0.68) * w, 0);
+    [[0, 0.12], [0.12, 0.45], [0.42, 0.95], [0.7, 0.7], [0.92, 0.3], [1, 0.1]].forEach(([at, v]) => c.addColorStop(at, grey(v)));
+    g.fillStyle = c;
+    g.fillRect((i + 0.32) * w, 0, 0.36 * w, H);
+  }
+  age(g, W, H, r, 700, 1.1);
+};
+
+/** Their eaves: a blue and white porcelain plate closes every rib. */
+const plates: Draw = (g, W, H) => {
+  g.fillStyle = grey(0.74);
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = grey(0.4);
+  g.fillRect(0, H * 0.82, W, H * 0.18);
+  for (let i = 0; i < 4; i++)
+    for (const [R, c] of [[0.47, '#5b5a58'], [0.42, '#e8e8ea'], [0.32, '#3b57ad'], [0.24, '#e8e8ea'], [0.11, '#3b57ad']] as [number, string][]) {
+      g.fillStyle = c;
+      g.beginPath();
+      g.ellipse((i + 0.5) * (W / 4), H * 0.45, H * R, H * R, 0, 0, 7);
+      g.fill();
+    }
+};
+
+/** A spray of leaves on nothing; crowns of trees are put together from many of them. */
+const leaves: Draw = (g, W, H, r) => {
+  for (let i = 0; i < 620; i++) {
+    const a = r() * Math.PI * 2, d = r() ** 0.6 * 0.42, x = (0.5 + Math.cos(a) * d) * W, y = (0.5 + Math.sin(a) * d) * H, v = 0.35 + 0.65 * r(), s = 5 + r() * 6;
+    g.fillStyle = `rgb(${(96 * v) | 0},${(142 * v) | 0},${(58 * v) | 0})`;
+    g.beginPath();
+    g.ellipse(x, y, s, s * 0.45, r() * 3.2, 0, 7);
+    g.fill();
+  }
+};
+
 const SHARED = {
   tiles: () => picture(256, 192, 11, tiles),
   ends: () => picture(256, 32, 12, ends),
@@ -180,6 +233,9 @@ const SHARED = {
   ashlar: () => picture(512, 512, 21, blocks(12, 5, 2.6, 0.26, 0.16, true)),
   brick: () => picture(512, 512, 22, blocks(30, 9, 2, 0.3, 0.2, true)),
   slabs: () => picture(256, 256, 23, blocks(5, 3, 2.4, 0.2, 0.2)),
+  ribs: () => picture(256, 192, 24, ribs),
+  plates: () => picture(256, 32, 25, plates),
+  leaves: () => picture(256, 256, 26, leaves),
 };
 
 /** Everything the gates share. */
@@ -196,16 +252,25 @@ export async function gateMaterials(slice: Slice) {
     under,
     cap: c,
   });
+  const lime = painted(T_.plaster, 7, 0xa3a097);
   return {
     roof,
+    /** Terracotta tiles between white ribs, with porcelain plates along the eaves. */
+    hoiAn: { tile: painted(T_.ribs, 5.4, 0xffffff, { roughness: 0.75 }), ends: painted(T_.plates, 5.4, 0xffffff, { roughness: 0.3 }), under, cap: lime } as RoofMats,
+    /** Whitewash. */
+    lime,
+    leaf: painted(T_.plaster, 7, 0x4f7a38, { side: T.DoubleSide }),
+    leaves: painted(T_.leaves, 1, 0xffffff, { side: T.DoubleSide, alphaTest: 0.5 }),
+    /** Still, dark water that mirrors the city. */
+    water: painted(T_.plaster, 7, 0x1c2a24, { roughness: 0.12, metalness: 0.85 }),
     cap,
     under,
     /** Glazed or plastered surface in any colour. */
     plaster: (c: number) => painted(T_.plaster, 7, c),
     mosaic: (c: number) => painted(T_.mosaic, 2.2, c, { roughness: 0.45 }),
     /** Large grey ashlar and thin old bricks, for walls `h` high. */
-    ashlar: (h: number) => painted(T_.ashlar, h, 0xb4b3ae),
-    brick: (h: number) => painted(T_.brick, h, 0xb09170),
+    ashlar: (h: number, c = 0xb4b3ae) => painted(T_.ashlar, h, c),
+    brick: (h: number, c = 0xb09170) => painted(T_.brick, h, c),
     /** Smooth stone for copings, frames and steps; slabs for the ground. */
     stone: painted(T_.plaster, 7, 0x74736d),
     slabs: painted(T_.slabs, 7, 0x8d8a86, { roughness: 0.55 }),

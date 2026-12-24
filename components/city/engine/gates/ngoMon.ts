@@ -1,6 +1,7 @@
 import type { Kit, RoofMats, V3 } from './kit';
 import { DRAGON, SCROLL, SUN } from './carvings';
 import { specks, type GateMaterials } from './paint';
+import { lantern } from './props';
 
 /** Pieces of the gate's own picture, [s, t, width, height] from the lower left corner. */
 const BAY = [0, 0.5, 0.25, 0.5], WINDOW = [0.25, 0.5, 0.25, 0.5], LEAF = [0.5, 0.5, 0.125, 0.5], MEDAL = [0.625, 0.5, 0.25, 0.5], FLAG = [0.875, 0.5, 0.125, 0.25], PLAQUE = [0.876, 0.822, 0.123, 0.106], RAIL = [0, 0.25, 1, 0.25];
@@ -95,7 +96,7 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, r: () => number
   g.fillStyle = '#8c1812';
   g.fillRect(901, 41, 118, 46);
   g.fillStyle = '#ffd77a';
-  g.font = '700 21px Georgia, "Times New Roman", serif';
+  g.font = '700 22px "Times New Roman", serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText('NGỌ MÔN', 960, 65);
@@ -208,16 +209,12 @@ export function ngoMon(k: Kit, m: GateMaterials) {
     for (let i = 0; i < n; i++) {
       const x = ((i + 0.5) / n - 0.5) * L;
       if (doors) k.panel(pic, BAY as Piece, L / n, 4.9, x, Y + 2.8, -depth);
-      if (i % 2 === 0) lantern(x, Y + 4.5, 0.3);
+      if (i % 2 === 0) lantern(k, m, x, Y + 4.5, 0.3);
       bulb(x, Y + 5.75, 1.7);
       k.lamp([x, Y + 5.2, 1.3], warm, 5.5);
     }
   };
   const bulb = (x: number, y: number, z: number) => k.light([2.6, 1.8, 0.8], () => k.turned(m.glow, x, y, z, [[0, -0.14], [0.14, 0], [0, 0.14]], 5));
-  const lantern = (x: number, y: number, z: number) => {
-    k.light([1.5, 0.95, 0.24], () => k.turned(m.glow, x, y, z, [[0, -0.55], [0.3, -0.5], [0.5, 0], [0.3, 0.5], [0, 0.55]], 6));
-    k.light([1.1, 0.12, 0.06], () => k.turned(m.glow, x, y - 0.95, z, [[0.09, -0.35], [0.05, 0.4]], 4));
-  };
   /** A lean-to roof along x from the eaves (z1, y) up to the wall behind (z0). */
   const lean = (r: RoofMats, x0: number, x1: number, z0: number, z1: number, y: number, h: number) => {
     const n = Math.ceil((x1 - x0) / 2), run = Math.hypot(z1 - z0, h);
