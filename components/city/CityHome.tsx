@@ -26,7 +26,7 @@ const OS = '/os/';
 
 const READY_KEYS: [string, string][] = [['W/↑', 'THROTTLE'], ['A D', 'STEER'], ['SHIFT', 'BOOST'], ['SCROLL', 'CRUISE'], ['V', 'FLY MODE'], ['G', 'RACE'], ['M', 'LOFI']];
 
-const OFF = '#6a6a86';
+const OFF = '#9a9ab4';
 
 /**
  * The loader (and its SKIP button) is server-rendered, so it can be tapped before React hydrates.
@@ -140,8 +140,8 @@ export function CityHome() {
     sfx: s.sfx ? '#FF2D95' : OFF,
     eng: s.eng ? '#00E5FF' : OFF,
     rain: s.rain ? '#7fb8ff' : OFF,
-    cruise: s.cruise ? '#ffc53d' : '#9a9ab4',
-    auto: autoOn ? '#27e08a' : '#9a9ab4',
+    cruise: s.cruise ? '#ffc53d' : OFF,
+    auto: autoOn ? '#27e08a' : OFF,
   };
   const rail = CPS.map((c) => ({ ...c, col: s.section === c.id ? c.c : OFF }));
   const rootCls = ['city', chakra.variable, mono.variable, mobile && 'city--m', s.hold && 'city--hold'].filter(Boolean).join(' ');
@@ -357,15 +357,18 @@ export function CityHome() {
                     </button>
                   ))}
                 </div>
-                <div className="city-mshards">
-                  <span>{shardsText}</span>
-                  <button type="button" className="city-mrace" onClick={act((h) => h.startRace())}>
-                    RACE THE DRAGON ▸
-                  </button>
-                  <a href={OS} className="city-m2d">
-                    CLASSIC
-                  </a>
-                </div>
+                {/* An open file takes the place of this row. */}
+                {!sec && (
+                  <div className="city-mshards">
+                    <span>{shardsText}</span>
+                    <button type="button" className="city-mrace" onClick={act((h) => h.startRace())}>
+                      RACE THE DRAGON ▸
+                    </button>
+                    <a href={OS} className="city-m2d">
+                      CLASSIC
+                    </a>
+                  </div>
+                )}
               </div>
             )}
             {s.hints && !sec && !mobile && (

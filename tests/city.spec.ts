@@ -26,6 +26,34 @@ function trackErrors(page: Page) {
   return errors;
 }
 
+/** Parts of the page that lie on each other, or closer than `gap` px to each other or than 12 px to the edge of the screen. */
+const clashes = (page: Page, parts: string[], gap = 0) =>
+  page.evaluate(
+    ([parts, gap]) => {
+      const rects = parts.map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const);
+      const out = rects.filter(([, r]) => r.left < 12 || r.top < 12 || r.right > innerWidth - 12 || r.bottom > innerHeight - 12).map(([s]) => `${s} at the edge of the screen`);
+      const near = (a: number, b: number) => a < b + gap - 0.5;
+      rects.forEach(([a, p], i) => rects.slice(i + 1).forEach(([b, q]) => {
+        if (near(p.left, q.right) && near(q.left, p.right) && near(p.top, q.bottom) && near(q.top, p.bottom)) out.push(`${a} on ${b}`);
+      }));
+      return out;
+    },
+    [parts, gap] as const,
+  );
+
+/** Labels that break into two lines. */
+const broken = (page: Page, labels: string) =>
+  page.locator(labels).evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const tops = Array.from(text.getClientRects(), (r) => r.top);
+        return Math.max(...tops) - Math.min(...tops) > 6;
+      })
+      .map((el) => el.textContent),
+  );
+
 /** The engine is running once the boot screen is gone (the loader itself is there from first paint). */
 async function waitForCity(page: Page) {
   await expect(page.locator('.city canvas')).toBeAttached({ timeout: 60_000 });
@@ -44,6 +72,32 @@ async function startRide(page: Page, mobile: boolean) {
     await page.keyboard.press('Enter');
   }
   await expect(page.getByRole('link', { name: 'CLASSIC', exact: true })).toBeVisible();
+}
+
+/** At an autopilot stop with the file open nothing covers anything else, whatever the shape of the window. */
+async function checkStop(page: Page, mobile: boolean) {
+  const stop = page.locator('.city-hold'), was = page.viewportSize()!;
+  await expect(stop).toBeVisible({ timeout: 120_000 });
+  await stop.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const parts = ['.city-panel', '.city-hold button', ...(mobile ? ['.city-mtoggles', '.city-mrail'] : ['.city-top-left', '.city-toggles', '.city-rail', '.city-speedo'])];
+  for (const [width, height] of mobile ? [[360, 640], [412, 839]] : [[760, 500], [800, 450], [960, 1040], [1024, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    expect(await clashes(page, parts, 6), `${width}x${height}`).toEqual([]);
+    expect(await broken(page, '.city-hold button, .city-work-meta > :last-child, .city-toggles > *'), `${width}x${height}`).toEqual([]);
+    // The bike's own screen in the middle of the dashboard, as the camera sees it.
+    const b = (await stop.boundingBox())!;
+    if (!mobile) expect(b.x > width / 2 + 0.17 * height || b.y + b.height < 0.73 * height, `CONTINUE RIDE on the dashboard at ${width}x${height}`).toBe(true);
+  }
+  // It comes in from below, not from the side.
+  const aside = await stop.evaluate((el) => {
+    const x = () => el.getBoundingClientRect().x;
+    el.style.animation = 'none';
+    const rest = x();
+    el.style.animation = '';
+    return x() - rest;
+  });
+  expect(Math.abs(aside)).toBeLessThan(1);
+  await page.setViewportSize(was);
 }
 
 test.describe('Neon City (3D)', () => {
@@ -72,9 +126,15 @@ test.describe('Neon City (3D)', () => {
       await expect(panel).toContainText(`FILE://${f.t}.dossier`, { timeout: 120_000 });
       await expect(panel).toBeVisible();
       await expect(panel).toContainText(f.text);
+      if (f.t === 'WORK') await checkStop(page, mobile);
     }
     await panel.getByRole('button', { name: /CLOSE/ }).click();
     await expect(panel).toBeHidden();
+    if (mobile) {
+      await page.setViewportSize({ width: 360, height: 640 });
+      expect(await clashes(page, ['.city-reopen', '.city-mtoggles', '.city-mrail', '.city-mshards'], 4)).toEqual([]);
+      expect(await broken(page, '.city-mshards > *')).toEqual([]);
+    }
     await page.getByRole('button', { name: 'OPEN FILE' }).click();
     await expect(panel).toBeVisible();
     if (!mobile) {
@@ -162,15 +222,8 @@ test.describe('Neon City (3D)', () => {
     }, INTRO_LOG.map((l) => l[1]));
     for (const [width, height] of [[360, 640], [412, 839], [800, 450], [1024, 768], [1440, 900]]) {
       await page.setViewportSize({ width, height });
-      const clashes = await page.evaluate(() => {
-        const parts = ['.city-load-top .city-brand', '.city-load-ways', '.city-load-name', '.city-load-role', '.city-load-log', '.city-load-pctrow', '.city-load-track', '.city-load-status'].map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const);
-        const out = parts.filter(([, r]) => r.left < 12 || r.top < 12 || r.right > innerWidth - 12 || r.bottom > innerHeight - 12).map(([s]) => `${s} at the edge of the screen`);
-        parts.forEach(([a, p], i) => parts.slice(i + 1).forEach(([b, q]) => {
-          if (p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5) out.push(`${a} on ${b}`);
-        }));
-        return out;
-      });
-      expect(clashes, `${width}x${height}`).toEqual([]);
+      const parts = ['.city-load-top .city-brand', '.city-load-ways', '.city-load-name', '.city-load-role', '.city-load-log', '.city-load-pctrow', '.city-load-track', '.city-load-status'];
+      expect(await clashes(page, parts), `${width}x${height}`).toEqual([]);
     }
   });
 

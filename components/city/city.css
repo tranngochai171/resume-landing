@@ -481,7 +481,7 @@
   font-family: var(--city-mono);
   font-size: 10.5px;
   letter-spacing: 0.14em;
-  color: #7c7c98;
+  color: #9a9ab4;
 }
 
 /* Ride HUD */
@@ -576,7 +576,7 @@
   border-radius: 2px;
 }
 .city-key {
-  color: #55556e;
+  color: #9a9ab4;
 }
 /* One line on a laptop, whatever the sector is called: the key hints give way first, then the end of the name. */
 @media (min-width: 1200px) {
@@ -595,9 +595,19 @@
     margin: -10px 0;
   }
 }
-@media (min-width: 1200px) and (max-width: 1599px) {
+@media (max-width: 1599px) {
   .city-toggles--all .city-key {
     display: none;
+  }
+}
+/* Below that the switches get a line of their own, and the file starts under it. */
+@media (max-width: 1199px) {
+  .city-toggles {
+    gap: 6px;
+  }
+  .city .city-tg,
+  .city .city-classic-hud {
+    letter-spacing: 0.1em;
   }
 }
 .city-hints {
@@ -682,7 +692,8 @@
   align-items: center;
   gap: 8px;
   font-size: 9.5px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
   color: #ffc53d;
   text-shadow: 0 1px 6px #000;
 }
@@ -708,9 +719,9 @@
   display: flex;
   flex-direction: column;
   gap: clamp(18px, 4vh, 34px);
-  padding: 12px 14px 12px 12px;
+  padding: 12px 12px 12px 8px;
   border-right: 1px solid rgba(0, 229, 255, 0.35);
-  background: linear-gradient(to left, rgba(5, 3, 10, 0.62), rgba(5, 3, 10, 0));
+  background: rgba(5, 3, 10, 0.72);
   border-radius: 3px 0 0 3px;
 }
 .city-rail-dot {
@@ -727,22 +738,21 @@
 .city-rail-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   justify-content: flex-end;
   background: none;
   border: none;
   padding: 0;
   font-family: var(--city-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
 }
 .city .city-rail-item:hover {
   color: #fff !important;
 }
 .city-rail-n {
   color: #fff;
-  opacity: 0.5;
+  opacity: 0.8;
 }
 .city-rail-bar {
   display: block;
@@ -763,7 +773,7 @@
 .city-speedo-label {
   font-size: 10px;
   letter-spacing: 0.24em;
-  color: #7c7c98;
+  color: #9a9ab4;
 }
 .city-speedo-row {
   display: flex;
@@ -796,7 +806,7 @@
 .city-speedo-alt {
   font-size: 10px;
   letter-spacing: 0.2em;
-  color: #7c7c98;
+  color: #9a9ab4;
 }
 .city-speedo-shards {
   font-size: 10px;
@@ -1098,18 +1108,21 @@
 .city-reticle-l { left: -22px; }
 .city-reticle-r { right: -22px; }
 
-/* Autopilot stop */
+/* Autopilot stop: right under the file, but clear of the bike's screen, which reaches 17vh to the right of the middle. */
 .city-hold {
   position: absolute;
   z-index: 5;
-  left: 50%;
-  bottom: clamp(90px, 14vh, 140px);
-  transform: translateX(-50%);
+  right: clamp(16px, 50vw - 17vh - 183px, 140px);
+  bottom: 104px;
   pointer-events: auto;
   animation: city-rise-in 0.5s ease-out;
 }
 .city--m .city-hold {
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  width: max-content;
+  margin: 0 auto;
 }
 .city-hold button {
   font-family: var(--city-mono);
@@ -1119,7 +1132,7 @@
   color: #05030a;
   background: #00e5ff;
   border: none;
-  padding: 14px 24px;
+  padding: 14px 18px;
   border-radius: 2px;
   box-shadow: 0 0 30px rgba(0, 229, 255, 0.6);
 }
@@ -1128,8 +1141,8 @@
 .city-panel {
   position: absolute;
   top: 70px;
-  right: clamp(12px, 14vw, 140px);
-  width: min(440px, calc(100% - 24px));
+  right: 140px;
+  width: min(440px, calc(100% - 360px));
   max-height: calc(100vh - 230px);
   overflow-y: auto;
   overflow-x: hidden;
@@ -1145,13 +1158,20 @@
   -webkit-user-select: text;
   font-family: var(--city-mono);
 }
+@media (max-width: 1199px) {
+  .city-panel {
+    top: 86px;
+    max-height: calc(100vh - 246px);
+  }
+}
 .city--m .city-panel {
-  top: 150px;
+  top: 132px;
   right: 12px;
-  max-height: calc(100% - 166px);
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 148px);
 }
 .city--m.city--hold .city-panel {
-  max-height: calc(100% - 236px);
+  max-height: calc(100% - 212px);
 }
 .city-panel-head {
   position: sticky;
@@ -1306,6 +1326,9 @@
   font-family: var(--city-mono);
   font-size: 10px;
   letter-spacing: 0.14em;
+}
+.city-work-meta > :last-child {
+  white-space: nowrap;
 }
 .city-work h3 {
   margin: 0;
