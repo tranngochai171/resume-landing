@@ -252,7 +252,7 @@ export class Engine {
     const W = (this.w = await buildWorld(scene, FOG, this.fonts, slice));
     if (this.dead) return;
     await mergeStatic(scene, [W.track.g, W.dragon.g, W.dragon.pearl, ...W.clocks.flatMap((c) => [c.h, c.m])], slice);
-    this.ck = buildCockpit(cam);
+    this.ck = await buildCockpit(cam, W.mirrors.uni, slice);
     this.drawDash();
     await slice();
     this.shards = buildShards(scene);
