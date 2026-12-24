@@ -673,7 +673,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  background: none;
+  background: rgba(5, 3, 10, 0.6);
   border: none;
   border-top: 2px solid;
   padding: 0;
