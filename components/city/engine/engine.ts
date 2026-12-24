@@ -5,10 +5,13 @@ import { buildCockpit, drawDash, type Cockpit } from './cockpit';
 import { buildShards, type Shards } from './shards';
 import { buildCraft, type Craft } from './craft';
 import { buildAirships, type Airships } from './airships';
+import { mergeStatic } from './merge';
 import { buildPost, type Post } from './post';
 import { CityAudio } from './audio';
 import { animateWorld } from './animate';
 import { intro, ride } from './ride';
+import { endRace, readBest, startRace, type Best } from './raceMode';
+import type { Race } from './race';
 import { deadzone } from './pure';
 import { applyAssets, fetchTextures, reserveAssetSlots, type AssetSlots } from './assets';
 import { postMaterials, warmUp } from './warm';
@@ -58,6 +61,15 @@ export class Engine {
   hf = 0;
   boostOn = false;
   bike = { x: 0, y: 1.35, z: 150, v: 0, st: 0 };
+  /** The race under way (or just finished) and the best run so far. */
+  race: Race | null = null;
+  best: Best | null = readBest();
+  /** Feel: time scale (slow motion at the finish), camera shake and boost-gate kick, all easing back by themselves. */
+  slow = 1;
+  shake = 0;
+  kick = 0;
+  /** How far the rider looks up: at the sky once the race is over. */
+  look = 0;
 
   renderer!: T.WebGLRenderer;
   scene!: T.Scene;
@@ -87,7 +99,7 @@ export class Engine {
   private raf = 0;
   private last = 0;
   private t0 = 0;
-  private timers: Record<'hints' | 'toast' | 'flash', number> = { hints: 0, toast: 0, flash: 0 };
+  private timers: Record<'hints' | 'toast' | 'flash' | 'later', number> = { hints: 0, toast: 0, flash: 0, later: 0 };
   private off: (() => void) | null = null;
 
   constructor(
@@ -96,7 +108,7 @@ export class Engine {
     readonly fonts: Fonts,
     private cb: CityCallbacks,
   ) {
-    this.audio = new CityAudio({ S: this.S, keys: this.keys, speed: () => Math.abs(this.bike.v), rainK: () => this.rainK, landing: () => this.landing });
+    this.audio = new CityAudio({ S: this.S, keys: this.keys, speed: () => Math.abs(this.bike.v), rainK: () => this.rainK, landing: () => this.landing, racing: () => this.race?.phase === 'run' });
   }
 
   set(p: Partial<CityState>) {
@@ -237,8 +249,9 @@ export class Engine {
     // Every step checks for disposal: an unmount or fallback mid-build stops the build right there.
     const slice = slicer(SLICE_MS, { cancelled: () => this.dead });
     await slice();
-    this.w = await buildWorld(scene, FOG, this.fonts, this.texCache, slice);
+    const W = (this.w = await buildWorld(scene, FOG, this.fonts, this.texCache, slice));
     if (this.dead) return;
+    await mergeStatic(scene, [W.track.g, W.dragon.g, W.dragon.pearl, ...W.clocks.flatMap((c) => [c.h, c.m])], slice);
     this.ck = buildCockpit(cam);
     this.drawDash();
     await slice();
@@ -258,6 +271,8 @@ export class Engine {
     scene.traverse((o) => {
       const m = (o as T.Mesh).material;
       for (const mt of Array.isArray(m) ? m : m ? [m] : []) {
+        // Two-sided see-through things get drawn twice, reworking their shader settings each time. Flat and glowing ones look the same in one go.
+        if ((o as T.Mesh).geometry instanceof T.PlaneGeometry || mt.blending === T.AdditiveBlending) mt.forceSinglePass = true;
         Object.values(mt).forEach((v) => v instanceof T.Texture && uploads.add(v));
         if (mt instanceof T.ShaderMaterial) Object.values(mt.uniforms).forEach((u) => u?.value instanceof T.Texture && uploads.add(u.value));
       }
@@ -325,7 +340,12 @@ export class Engine {
     if (k === 'n') this.toggleEng();
     if (k === 'r') this.toggleRain();
     if (k === 'enter' && (ph === 'ready' || ph === 'loading')) this.ignite(false);
+    if (k === 'g' && !e.repeat) this.startRace();
     if (ph !== 'ride') return;
+    if (this.race) {
+      if (k === 'escape') this.quitRace();
+      return;
+    }
     if (k === 'v') this.toggleMode();
     if (k === 'c') this.toggleAuto();
     if (k === 'l') this.toggleCruise();
@@ -355,8 +375,9 @@ export class Engine {
 
   private frame() {
     const now = performance.now();
-    const dt = Math.min((now - this.last) / 1000, 0.05), t = (now - this.t0) / 1000;
+    const real = Math.min((now - this.last) / 1000, 0.05), dt = real * this.slow, t = (now - this.t0) / 1000;
     this.last = now;
+    this.slow += (1 - this.slow) * Math.min(1, real * 0.9);
     this.w.uni.uTime.value = t;
     if (this.S.phase === 'ride') ride(this, dt, t);
     else intro(this, dt, t);
@@ -372,7 +393,7 @@ export class Engine {
     // Adaptive resolution: drop the pixel ratio under 42 fps, raise it again above 57.
     const P = this.perf;
     if (!document.hidden) {
-      P.acc += dt;
+      P.acc += real;
       P.n++;
       P.cool -= dt;
       if (P.acc >= 1.2) {
@@ -410,8 +431,8 @@ export class Engine {
   }
 
   drawDash() {
-    const S = this.S;
-    drawDash(this.ck, this.fonts, Math.abs(this.bike.v), S.cruise ? 'CRUISE ∞' : S.auto ? 'AUTO' : 'MANUAL', S.auto, this.boostOn);
+    const S = this.S, auto = S.auto && !this.race;
+    drawDash(this.ck, this.fonts, Math.abs(this.bike.v), this.race ? 'RACE' : S.cruise ? 'CRUISE ∞' : auto ? 'AUTO' : 'MANUAL', auto, this.boostOn);
   }
 
   /** Full-screen flash with a status line (ignition, warp, mode and weather changes). */
@@ -458,7 +479,32 @@ export class Engine {
     );
   }
 
+  /** Runs `fn` in a while, unless the city is gone by then; a newer call replaces it. */
+  later(fn: () => void, ms: number) {
+    clearTimeout(this.timers.later);
+    this.timers.later = window.setTimeout(fn, ms);
+  }
+
   // ---- Actions (HUD buttons and keys) ----
+
+  /** Start the race over; also straight from the ready card. */
+  startRace() {
+    if (this.S.phase === 'boot') return;
+    if (this.S.phase !== 'ride') this.ignite(false);
+    startRace(this);
+  }
+
+  /** Leave the race and ride on from here. */
+  quitRace() {
+    if (!this.race) return;
+    this.flash('FREE RIDE // THE CITY IS YOURS');
+    endRace(this);
+  }
+
+  /** On-screen controls: same as holding the key. */
+  press(k: 'a' | 'd' | 's' | 'boost', down: boolean) {
+    this.keys[k] = down;
+  }
 
   /** Jump the flyover to its end (the "ready" card). */
   skip() {
@@ -511,7 +557,7 @@ export class Engine {
   /** Rail click: jump to just before a gate. */
   warp(id: SectorId) {
     const cp = CPS.find((c) => c.id === id);
-    if (this.S.phase !== 'ride' || !cp) return;
+    if (this.S.phase !== 'ride' || this.race || !cp) return;
     this.flash('WARP // SECTOR ' + cp.n);
     this.bike.z = cp.z + 90;
     this.bike.v = Math.min(Math.abs(this.bike.v), 30);

@@ -41,5 +41,10 @@
     "tailwindcss": "^3.4.1",
     "typescript": "^5",
     "vitest": "^4.1.9"
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "next@14.2.29": "patches/next@14.2.29.patch"
+    }
   }
 }

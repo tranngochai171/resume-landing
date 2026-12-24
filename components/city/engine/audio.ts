@@ -7,7 +7,11 @@ export type AudioView = {
   speed: () => number;
   rainK: () => number;
   landing: () => boolean;
+  /** A race is under way: the music picks up. */
+  racing: () => boolean;
 };
+
+export type Sfx = 'open' | 'blip' | 'whoosh' | 'fire' | 'boost' | 'count' | 'go' | 'pad' | 'near' | 'hit' | 'burn' | 'split' | 'win' | 'lose';
 
 type Osc = OscillatorNode;
 type RainBits = { bus: GainNode; washG: GainNode; washF: BiquadFilterNode; hsG: GainNode; gb: AudioBuffer; gust: number; gustT: number; gustTg?: number; next: number };
@@ -31,6 +35,7 @@ export class CityAudio {
   private noise!: AudioBuffer;
   private lofi = { bpm: 72, step: 0, next: 0 };
   private lofiT = 0;
+  private racing = false;
   private rainT = 0;
 
   constructor(private v: AudioView) {}
@@ -169,8 +174,13 @@ export class CityAudio {
     this.lofi = { bpm: 72, step: 0, next: ac.currentTime + 0.3 };
     const tick = () => {
       if (!this.ac || this.ac.state !== 'running') return;
+      if (this.v.racing() !== this.racing) {
+        this.racing = !this.racing;
+        this.lofi = { bpm: this.racing ? 132 : 72, step: 0, next: this.ac.currentTime + 0.05 };
+      }
       while (this.lofi.next < this.ac.currentTime + 0.25) {
-        this.lofiStep(this.lofi.step, this.lofi.next);
+        if (this.racing) this.raceBeat(this.lofi.step, this.lofi.next);
+        else this.lofiStep(this.lofi.step, this.lofi.next);
         this.lofi.step++;
         this.lofi.next += 60 / this.lofi.bpm / 2;
       }
@@ -396,11 +406,97 @@ export class CityAudio {
     if ((e === 2 || e === 6 || e === 7) && Math.random() < 0.3) note(mtof(PENT[(Math.random() * PENT.length) | 0]), t, beat * 1.4, 0.018, 'sine', 0.01, true);
   }
 
+  /** A note sliding from `f0` to `f1`; `cut` filters it (Hz), closing as it fades. */
+  private tone(f0: number, f1: number, t: number, dur: number, vol: number, type: OscillatorType = 'sine', cut = 0, echo = false) {
+    const ac = this.ac;
+    if (!ac) return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (cut) {
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 3;
+      lp.frequency.setValueAtTime(cut, t);
+      lp.frequency.exponentialRampToValueAtTime(cut * 0.35, t + dur);
+      o.connect(lp);
+      lp.connect(g);
+    } else o.connect(g);
+    g.connect(this.master);
+    if (echo) g.connect(this.echo);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  /** A burst of noise through a band that sweeps from `f0` to `f1`. */
+  private hiss(f0: number, f1: number, t: number, dur: number, vol: number, q = 0.9) {
+    const ac = this.ac;
+    if (!ac) return;
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = this.noise;
+    f.type = 'bandpass';
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.02, dur / 4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f);
+    f.connect(g);
+    g.connect(this.master);
+    s.start(t, Math.random() * 3);
+    s.stop(t + dur + 0.02);
+  }
+
+  /** Race music, one eighth note per step: four-on-the-floor drums, a running bass and a pentatonic riff over it. */
+  private raceBeat(st: number, t: number) {
+    const e = st % 8, half = 60 / this.lofi.bpm / 4, root = [38, 38, 41, 36][Math.floor(st / 8) % 4];
+    if (e % 2 === 0) this.tone(150, 44, t, 0.2, 0.3);
+    if (e === 2 || e === 6) this.hiss(1700, 1300, t, 0.13, 0.13, 0.7);
+    for (const k of [0, 1]) {
+      const at = t + k * half;
+      this.hiss(8200, 7600, at, e % 2 && !k ? 0.07 : 0.025, e % 2 && !k ? 0.05 : 0.022, 1.2);
+      if (e % 2 || k) this.tone(mtof(root), mtof(root), at, half * 0.95, 0.1, 'sawtooth', 620);
+      const n = [74, 0, 77, 79, 81, 0, 79, 77, 79, 0, 81, 84, 86, 0, 84, 81][(e * 2 + k) % 16];
+      if (n && st % 32 >= 8) this.tone(mtof(n), mtof(n), at, 0.16, 0.022, 'square', 2600, true);
+    }
+  }
+
   /** One-shot SFX; silent while the LOFI toggle is off (as in the design). */
-  sfx(type: 'open' | 'blip' | 'whoosh' | 'fire') {
+  sfx(type: Sfx) {
     const ac = this.ac;
     if (!ac || !this.v.S.sfx) return;
     const t = ac.currentTime;
+    if (type === 'boost') return this.hiss(260, 1500, t, 0.5, 0.09);
+    if (type === 'count') return this.tone(440, 440, t, 0.2, 0.11, 'square', 1800);
+    if (type === 'go') {
+      this.tone(880, 880, t, 0.55, 0.12, 'square', 3000, true);
+      return this.hiss(400, 3200, t, 0.6, 0.12);
+    }
+    if (type === 'pad') {
+      this.tone(330, 1320, t, 0.24, 0.13, 'sawtooth', 3200, true);
+      return this.hiss(600, 4600, t, 0.42, 0.26);
+    }
+    if (type === 'near') return this.hiss(2400, 420, t, 0.3, 0.2, 1.4);
+    if (type === 'hit') {
+      this.tone(170, 36, t, 0.45, 0.4);
+      this.tone(520, 80, t, 0.2, 0.1, 'square', 1600);
+      return this.hiss(1100, 160, t, 0.4, 0.4, 0.5);
+    }
+    if (type === 'burn') {
+      this.tone(110, 45, t, 0.5, 0.2);
+      return this.hiss(300, 1100, t, 0.7, 0.28, 0.6);
+    }
+    if (type === 'split') {
+      this.tone(988, 988, t, 0.12, 0.05);
+      return this.tone(1319, 1319, t + 0.09, 0.3, 0.05, 'sine', 0, true);
+    }
+    if (type === 'win') return [62, 69, 74, 77, 81, 86].forEach((m, i) => this.tone(mtof(m), mtof(m), t + i * 0.1, i > 4 ? 1.8 : 0.5, 0.09, 'triangle', 0, true));
+    if (type === 'lose') return [69, 65, 62, 57].forEach((m, i) => this.tone(mtof(m), mtof(m), t + i * 0.2, i > 2 ? 1.6 : 0.4, 0.07, 'sawtooth', 900, true));
     if (type === 'whoosh') {
       // Filtered-noise sweep for the flash transitions (ignition, warp, mode switch, weather).
       const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();

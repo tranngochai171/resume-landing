@@ -45,7 +45,7 @@ async function startRide(page: Page, mobile: boolean) {
 }
 
 test.describe('Neon City (3D)', () => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
 
   test('loads without console errors, skips the intro and rides', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
@@ -79,6 +79,50 @@ test.describe('Neon City (3D)', () => {
       await page.keyboard.press('Escape');
       await expect(panel).toBeHidden();
     }
+  });
+
+  test('the race against the dragon runs from countdown to result card, again, and back to the free ride', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const mobile = testInfo.project.name === 'mobile';
+    // A whole race is about 700 frames; a small window keeps that affordable on SwiftShader.
+    if (!mobile) await page.setViewportSize({ width: 800, height: 450 });
+    await page.goto(CITY);
+    await page.getByRole('button', { name: /SKIP/ }).click({ timeout: 60_000 });
+    const start = page.getByRole('button', { name: /^RACE THE DRAGON/ });
+    await expect(start).toBeVisible({ timeout: 60_000 });
+    if (mobile) await start.click();
+    else await page.keyboard.press('g');
+
+    const clock = page.locator('[data-c="race-clock"]'), panel = page.locator('[data-panel]');
+    await expect(clock).toHaveText('0:00.00');
+    await expect(clock).not.toHaveText('0:00.00', { timeout: 60_000 });
+    // The tank only ever refills by itself, so a falling level means the boost control works.
+    const energy = () => page.locator('[data-c="race-energy"]').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+    const boost = page.getByRole('button', { name: 'BOOST' });
+    const full = await energy();
+    if (mobile) await boost.dispatchEvent('pointerdown');
+    else await page.keyboard.down('Shift');
+    await expect.poll(energy, { timeout: 60_000 }).toBeLessThan(full - 0.1);
+    if (mobile) await boost.dispatchEvent('pointerup');
+    else await page.keyboard.up('Shift');
+
+    const card = page.getByRole('region', { name: 'Race result' });
+    await expect(card).toBeVisible({ timeout: 150_000 });
+    await expect(card).toContainText(/YOU WIN|THE DRAGON WINS/);
+    await expect(card).toContainText('NEW BEST');
+    await expect(panel).toBeHidden(); // no sector file pops up over a race
+    const best = await page.evaluate(() => JSON.parse(localStorage.getItem('topy3d_race')!));
+    expect(best.splits).toHaveLength(FILES.length);
+    expect(best.t).toBeGreaterThan(15);
+
+    await card.getByRole('button', { name: /RACE AGAIN/ }).click();
+    await expect(card).toHaveCount(0);
+    await expect(clock).toHaveText('0:00.00');
+    if (mobile) await page.getByRole('button', { name: 'QUIT RACE' }).click();
+    else await page.keyboard.press('Escape');
+    await expect(clock).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'CLASSIC', exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test('the loader paints with the server HTML and SKIP works before the page is even hydrated', async ({ page, request }) => {

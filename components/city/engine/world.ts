@@ -3,6 +3,8 @@ import { CPS } from '../data';
 import { mkRng } from './pure';
 import { canvasTex, radialTex, signTex, type Fonts } from './textures';
 import { buildGates, type GateBits } from './monuments';
+import { buildDragon, type Dragon } from './dragon';
+import { buildTrack, type Track } from './track';
 import type { Slice } from './yield';
 
 export type Uni = {
@@ -33,6 +35,7 @@ export type Fire = {
 };
 
 export type World = GateBits & {
+  dragon: Dragon;
   uni: Uni;
   sky: T.Mesh;
   clearZ: { z0: number; z1: number; y: number }[];
@@ -41,6 +44,8 @@ export type World = GateBits & {
   spBody: T.InstancedMesh;
   spLight: T.InstancedMesh;
   rain: T.LineSegments<T.BufferGeometry, T.ShaderMaterial>;
+  streaks: T.LineSegments<T.BufferGeometry, T.ShaderMaterial>;
+  track: Track;
 };
 
 type Blk = { x: number; z: number; w: number; d: number; h: number; s: number; tube?: boolean };
@@ -598,10 +603,11 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   await slice();
 
   const gates = await buildGates(scene, { rnd, addSign, fonts, uni }, slice);
+  const dragon = await buildDragon(scene, uni, slice);
 
   // Height the sky traffic climbs to while crossing each gate.
-  const CLR: Record<string, number> = { about: 36, work: 29, ledger: 41, stack: 40, contact: 54 };
-  const clearZ = CPS.map((cp) => ({ z0: cp.z + (cp.id === 'stack' ? 64 : 24), z1: cp.z - (cp.id === 'stack' ? 200 : 18), y: CLR[cp.id] }));
+  const CLR: Record<string, number> = { about: 36, work: 29, ledger: 41, stack: 68, contact: 54 };
+  const clearZ = CPS.map((cp) => ({ z0: cp.z + (cp.id === 'stack' ? 80 : 24), z1: cp.z - (cp.id === 'stack' ? 200 : 18), y: CLR[cp.id] }));
 
   // Dragon fire particles.
   const NF = 1400;
@@ -617,7 +623,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     blending: T.AdditiveBlending,
     uniforms: { uScale: { value: (innerHeight * Math.min(devicePixelRatio || 1, 1.5)) / 1.3 } },
     vertexShader:
-      'attribute float aLife;attribute float aSize;varying float vL;varying float vNear;uniform float uScale;void main(){vL=aLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(260.,aSize*(1.+aLife*2.4)*uScale/max(1.,-mv.z));vNear=smoothstep(3.,16.,-mv.z);gl_Position=projectionMatrix*mv;}',
+      'attribute float aLife;attribute float aSize;varying float vL;varying float vNear;uniform float uScale;void main(){vL=aLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(260.,aSize*(1.+aLife*2.4)*uScale/max(1.,-mv.z));vNear=mix(1.,smoothstep(6.,38.,-mv.z),smoothstep(.15,.9,aSize));gl_Position=projectionMatrix*mv;}',
     fragmentShader:
       'varying float vL;varying float vNear;void main(){if(vL>=1.)discard;vec2 c=gl_PointCoord-.5;float r=length(c);if(r>.5)discard;float a=smoothstep(.5,0.,r);vec3 hot=vec3(1.9,1.6,1.);vec3 mid=vec3(1.8,.7,.15);vec3 cool=vec3(.9,.12,.04);vec3 col=vL<.3?mix(hot,mid,vL/.3):mix(mid,cool,(vL-.3)/.7);gl_FragColor=vec4(col,a*pow(1.-vL,1.4)*.38*vNear);}',
   });
@@ -626,7 +632,6 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   firePts.visible = false;
   scene.add(firePts);
   const fireLight = new T.PointLight(0xff8a2a, 0, 120, 0);
-  fireLight.position.copy(gates.dragonHead);
   scene.add(fireLight);
   await slice();
   const fire: Fire = { n: NF, pos, vel: new Float32Array(NF * 3), life, max: new Float32Array(NF).fill(1), sz, next: 0, pts: firePts, light: fireLight, t: 99, cd: 0 };
@@ -687,5 +692,33 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   rain.frustumCulled = false;
   scene.add(rain);
 
-  return { ...gates, uni, sky, clearZ, fire, sp, spBody, spLight, rain };
+  // Streaks of light rushing past the bike at speed; they stand still in the street, the bike does the rushing.
+  const NL = 260, sr = mkRng(7), spos = new Float32Array(NL * 6), se = new Float32Array(NL * 2);
+  for (let i = 0; i < NL; i++) {
+    const a = sr() * Math.PI, r = 3.6 + 9 * sr();
+    spos.set([Math.cos(a) * r, 0.3 + Math.sin(a) * r * 0.85, sr() * 150, Math.cos(a) * r, 0.3 + Math.sin(a) * r * 0.85, 0], i * 6);
+    spos[i * 6 + 5] = spos[i * 6 + 2];
+    se[i * 2 + 1] = 1;
+  }
+  const sg = new T.BufferGeometry();
+  sg.setAttribute('position', new T.BufferAttribute(spos, 3));
+  sg.setAttribute('e', new T.BufferAttribute(se, 1));
+  const streaks = new T.LineSegments(
+    sg,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: { uCam: { value: new T.Vector3() }, uLen: { value: 0 }, uA: { value: 0 } },
+      vertexShader:
+        'attribute float e;uniform vec3 uCam;uniform float uLen;varying float vA;void main(){float d=mod(uCam.z-position.z,150.);vA=smoothstep(2.,16.,d)*smoothstep(150.,90.,d)*(1.-e);gl_Position=projectionMatrix*viewMatrix*vec4(uCam.x+position.x,uCam.y-1.35+position.y,uCam.z-d-e*uLen,1.);}',
+      fragmentShader: 'uniform float uA;varying float vA;void main(){gl_FragColor=vec4(vec3(.65,.9,1.)*vA*uA,1.);}',
+    }),
+  );
+  streaks.frustumCulled = false;
+  scene.add(streaks);
+  await slice();
+  const track = await buildTrack(scene, dragon.uni, fonts, slice);
+
+  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track };
 }
