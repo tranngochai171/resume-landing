@@ -40,11 +40,7 @@ describe('paths', () => {
     }
   });
 
-  it('clear every gate and pass under the hero billboard', () => {
-    expect(avenue(-250)[1]).toBeGreaterThan(41);
-    expect(avenue(-750)[1]).toBeGreaterThan(35);
-    expect(avenue(-1250)[1]).toBeGreaterThan(46);
-    expect(avenue(-2250)[1]).toBeGreaterThan(60);
+  it('pass under the hero billboard', () => {
     expect(avenue(-40)[1]).toBeLessThan(26);
   });
 

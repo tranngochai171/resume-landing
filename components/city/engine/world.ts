@@ -3,6 +3,7 @@ import { CPS } from '../data';
 import { mkRng } from './pure';
 import { canvasTex, radialTex, signTex, type Fonts } from './textures';
 import { buildGates, type GateBits } from './monuments';
+import { isLamp, onSquare, OPEN } from './gates/plan';
 import { buildDragon, type Dragon } from './dragon';
 import { buildTrack, type Track } from './track';
 import type { Slice } from './yield';
@@ -120,6 +121,9 @@ export async function buildWorld(scene: T.Scene, FOG: T.Color, fonts: Fonts, tex
     Bs.push({ x: R(-800, 800), z: R(700, 1100), w: R(30, 90), d: R(30, 90), h: R(80, 500) });
   }
 
+  // The landmarks stand on open ground. Houses and lamp posts in their way go out of sight, far behind the start, instead of being left out: the rest of the seeded city stays as it was. (Not below ground: the glow of the street in the house shader has no limit there and would spoil the reflections.)
+  const zOf = (b: Parameters<typeof onSquare>[0]) => b.z + (onSquare(b) ? 20000 : 0);
+
   const bGeo = new T.BoxGeometry(1, 1, 1);
   bGeo.translate(0, 0.5, 0);
   const bVert = `varying vec3 vW;varying vec3 vN;varying float vS;varying float vH;
@@ -148,7 +152,7 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
   const bim = new T.InstancedMesh(bGeo, bMat, Bs.length);
   const m = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), sc = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   Bs.forEach((b, i) => {
-    p.set(b.x, 0, b.z);
+    p.set(b.x, 0, zOf(b));
     sc.set(b.w, b.h, b.d);
     m.compose(p, q, sc);
     bim.setMatrixAt(i, m);
@@ -199,7 +203,7 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`,
   const tim = new T.InstancedMesh(bGeo, tMat, tubes.length);
   const pastel = [[1, 0.85, 0.45], [0.45, 0.9, 0.85], [1, 0.6, 0.7], [0.6, 1, 0.7], [0.55, 0.75, 1], [1, 0.95, 0.85], [1, 0.65, 0.4]];
   tubes.forEach((b, i) => {
-    p.set(b.x, 0, b.z);
+    p.set(b.x, 0, zOf(b));
     sc.set(b.w, b.h, b.d);
     m.compose(p, q, sc);
     tim.setMatrixAt(i, m);
@@ -213,7 +217,7 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`,
   const ar = mkRng(99), acs: V3[] = [];
   tubes.forEach((b) => {
     const fl = Math.floor(b.h / 3.4);
-    for (let k = 2; k < fl; k++) if (ar() < 0.38) acs.push([b.s * 18.72, k * 3.4 + 0.75, b.z + (ar() - 0.5) * (b.d - 1.4)]);
+    for (let k = 2; k < fl; k++) if (ar() < 0.38) acs.push([b.s * 18.72, k * 3.4 + 0.75, zOf(b) + (ar() - 0.5) * (b.d - 1.4)]);
   });
   const acM = new T.InstancedMesh(new T.BoxGeometry(0.55, 0.62, 0.95), new T.MeshStandardMaterial({ color: 0x3a3842, roughness: 0.7, metalness: 0.3 }), acs.length);
   acs.forEach((a, i) => {
@@ -298,6 +302,7 @@ vec3 fac(float y,float z,float s,float blur){vec3 c=vec3(0.);
  c+=mix(wc*lit*blob,vec3(.09,.07,.06),smoothstep(.6,2.5,blur))*.4*step(4.,y);
  float vz=fract(z/11.)-.5;float vs=step(.8,hs(vec2(floor(z/11.),s+9.)))*smoothstep(4.,6.,y)*smoothstep(18.,13.,y)*smoothstep(.12,.03,abs(vz));
  c+=(s<0.?vec3(1.,.25,.6):vec3(.25,.85,1.1))*vs*.7*(1.-smoothstep(3.,8.,blur));return c;}
+float built(float z){return 1.${OPEN.map((o) => `-smoothstep(${o.from.toFixed(1)},${(o.from - 4).toFixed(1)},z)*smoothstep(${o.to.toFixed(1)},${(o.to + 4).toFixed(1)},z)`).join('')};}
 void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
  float n=fbm(p*.16);float n2=fbm(p*.7+7.);float wet=smoothstep(.45,.62,n)*.7+.3;
  vec2 pr=(vec2(vn(p*1.7),vn(p*1.7+5.))-.5)*.05*(1.-wet*.7);vec3 wn=texture2D(uWN,p*.06).xyz*2.-1.;pr+=wn.xy*.03*uTex*(1.-wet*.5);
@@ -305,9 +310,9 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
  float sx=R.x<0.?-1.:1.;R.x=sx*max(abs(R.x),.003);
  float tt=(sx*18.8-vW.x)/R.x;vec3 h=vW+R*tt;float lt=(sx*10.9-vW.x)/R.x;vec3 h2=vW+R*lt;
  float blur=(fwidth(h.z)+fwidth(h.y))*(1.+(1.-wet)*3.);float lb=fwidth(h2.z)+fwidth(h2.y);
- vec3 refl=fac(h.y,h.z,sx,blur)*exp(-tt*.01)*smoothstep(60.,30.,h.y);
+ vec3 refl=fac(h.y,h.z,sx,blur)*exp(-tt*.01)*smoothstep(60.,30.,h.y)*built(h.z);
  float lz=h2.z-(sx>0.?19.:0.);float lm=abs(fract(lz/38.)-.5)*38.;
- refl+=vec3(1.,.72,.45)*smoothstep(.5+lb,0.,abs(h2.y-9.85))*smoothstep(1.3+lb,.2,lm)*exp(-lt*.01)*1.1;
+ refl+=vec3(1.,.72,.45)*smoothstep(.5+lb,0.,abs(h2.y-9.85))*smoothstep(1.3+lb,.2,lm)*exp(-lt*.01)*1.1*built(h2.z);
  refl+=mix(vec3(.34,.07,.3)*.3,vec3(.015,.01,.03),smoothstep(0.,.25,R.y));
  refl*=step(0.,R.y);
  float fres=.03+.97*pow(1.-max(0.,-V.y),5.);
@@ -348,7 +353,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   const sCols = [[1.1, 0.7, 0.4], [0.3, 0.9, 1.1], [1.1, 0.3, 0.7], [0.7, 0.4, 1.1], [0.9, 0.9, 0.8]];
   towersF.forEach((b, i) => {
     q.setFromAxisAngle(new T.Vector3(0, 1, 0), (-b.s * Math.PI) / 2);
-    p.set(b.s * 18.82, 2.4, b.z);
+    p.set(b.s * 18.82, 2.4, zOf(b));
     sc.set(b.d * 0.8, 3.6, 1);
     m.compose(p, q, sc);
     shops.setMatrixAt(i, m);
@@ -370,14 +375,16 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   const pools = new T.InstancedMesh(new T.PlaneGeometry(13, 13), new T.MeshBasicMaterial({ map: poolT, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), lamps.length);
   const lc = [[2.2, 0.4, 1.3], [0.35, 1.9, 2.3], [2.0, 1.4, 0.8]];
   const flat = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2);
+  const lampZ = (l: { s: number; z: number }) => l.z + (isLamp(l.s, l.z) ? 0 : 20000);
   lamps.forEach((l, i) => {
-    m.compose(p.set(l.s * 12.6, 0, l.z), q.identity(), one);
+    const z = lampZ(l);
+    m.compose(p.set(l.s * 12.6, 0, z), q.identity(), one);
     poles.setMatrixAt(i, m);
-    m.compose(p.set(l.s * 11.4, 10, l.z), q, one);
+    m.compose(p.set(l.s * 11.4, 10, z), q, one);
     arms.setMatrixAt(i, m);
-    m.compose(p.set(l.s * 10.9, 9.85, l.z), q, one);
+    m.compose(p.set(l.s * 10.9, 9.85, z), q, one);
     heads.setMatrixAt(i, m);
-    m.compose(p.set(l.s * 8.2, 0.09, l.z), flat, one);
+    m.compose(p.set(l.s * 8.2, 0.09, z), flat, one);
     pools.setMatrixAt(i, m);
     const c = lc[i % 3];
     heads.setColorAt(i, new T.Color(c[0], c[1], c[2]));
@@ -399,7 +406,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   });
   const cones = new T.InstancedMesh(coneG, coneM, lamps.length);
   lamps.forEach((l, i) => {
-    m.compose(p.set(l.s * 10.9, 9.75, l.z), q.identity(), one);
+    m.compose(p.set(l.s * 10.9, 9.75, lampZ(l)), q.identity(), one);
     cones.setMatrixAt(i, m);
     const c = lc[i % 3];
     cones.setColorAt(i, new T.Color(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5));
@@ -447,7 +454,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     }
   }
   tubes.forEach((b) => {
-    if (rnd() < 0.24) lan.push([b.s * 18.3, 4.4 + 3.4 * Math.floor(rnd() * Math.max(1, b.h / 3.4 - 2)), b.z + R(-1, 1)]);
+    if (rnd() < 0.24) lan.push([b.s * 18.3, 4.4 + 3.4 * Math.floor(rnd() * Math.max(1, b.h / 3.4 - 2)), zOf(b) + R(-1, 1)]);
   });
   const wg = new T.BufferGeometry();
   wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3));
@@ -535,25 +542,25 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   for (const b of front) {
     await slice();
     if (b.z > 400 || b.z < -3500) continue;
-    const face = (-b.s * Math.PI) / 2;
+    const face = (-b.s * Math.PI) / 2, z = zOf(b);
     if (b.tube) {
       if (rnd() < 0.82) {
         const w = b.d * 0.94, sg = pick(VH);
-        addSign(sg[0], sg[1], false, w, w / 4, b.s * 18.78, 3.5 + w / 8, b.z, face);
+        addSign(sg[0], sg[1], false, w, w / 4, b.s * 18.78, 3.5 + w / 8, z, face);
       }
       if (rnd() < 0.3 && b.h > 16) {
         const w = R(1.5, 2.3), sg = pick(VV);
-        addSign(sg[0], sg[1], true, w, w * 4, b.s * (18.5 - w / 2), 5.5 + w * 2 + rnd() * Math.max(0, b.h - w * 4 - 7), b.z, 0);
+        addSign(sg[0], sg[1], true, w, w * 4, b.s * (18.5 - w / 2), 5.5 + w * 2 + rnd() * Math.max(0, b.h - w * 4 - 7), z, 0);
       }
     } else {
       if (rnd() < 0.6) {
         const w = R(3, 5), sg = pick(VV);
         const y = Math.min(b.h - w * 2.2, R(12, 46));
-        if (y > w * 2 + 4) addSign(sg[0], sg[1], true, w, w * 4, b.s * 18.8, y, b.z + R(-b.d / 3, b.d / 3), face);
+        if (y > w * 2 + 4) addSign(sg[0], sg[1], true, w, w * 4, b.s * 18.8, y, z + R(-b.d / 3, b.d / 3), face);
       }
       if (rnd() < 0.5) {
         const w = R(8, 14), sg = pick(VH);
-        addSign(sg[0], sg[1], false, w, w / 4, b.s * 18.8, R(6, 10), b.z, face);
+        addSign(sg[0], sg[1], false, w, w / 4, b.s * 18.8, R(6, 10), z, face);
       }
     }
   }
@@ -602,12 +609,11 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   scene.add(heroM);
   await slice();
 
-  const gates = await buildGates(scene, { rnd, addSign, fonts, uni }, slice);
+  const gates = await buildGates(scene, fonts, slice);
   const dragon = await buildDragon(scene, uni, slice);
 
-  // Height the sky traffic climbs to while crossing each gate.
-  const CLR: Record<string, number> = { about: 36, work: 29, ledger: 41, stack: 68, contact: 54 };
-  const clearZ = CPS.map((cp) => ({ z0: cp.z + (cp.id === 'stack' ? 80 : 24), z1: cp.z - (cp.id === 'stack' ? 200 : 18), y: CLR[cp.id] }));
+  // The sky traffic climbs over the label of every gate; at the dragon bridge over the living dragon's rounds.
+  const clearZ = CPS.map((cp, i) => (cp.id === 'stack' ? { z0: cp.z + 80, z1: cp.z - 216, y: 68 } : { z0: cp.z + 42, z1: cp.z - 23, y: gates.gates[i].hy + 5 }));
 
   // Dragon fire particles.
   const NF = 1400;

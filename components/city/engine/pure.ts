@@ -38,15 +38,15 @@ export const kmh = (v: number) => String(Math.round(v * 3.1)).padStart(3, '0');
 /** Sector whose file is open at avenue position `z` (70 before its gate to 400 past it). */
 export const sectorAt = (z: number): Sector | null => CPS.find((cp) => z <= cp.z + 70 && z >= cp.z - 400) ?? null;
 
-/** Arches that narrow the road: where they stand and how far from the centre line a bike still fits. */
-const ARCHES = [[CPS[0].z, 5.4], [CPS[4].z, 6.9]];
+/** Arches that narrow the road: where they stand, how far from the centre line a bike still fits, how far behind they end. */
+const ARCHES = [[CPS[0].z, 5.4, 7], [CPS[4].z, 6.9, 21]];
 
 /** How far the bike may steer from the centre line at avenue position `z`; the road closes in ahead of Ngọ Môn and Chợ Bến Thành. */
 export function laneLimit(air: boolean, z: number) {
   if (air) return 15;
-  for (const [at, half] of ARCHES) {
+  for (const [at, half, back] of ARCHES) {
     const dz = z - at;
-    if (dz > -7 && dz < 45) return half + (9.3 - half) * Math.min(1, Math.max(0, (dz - 7) / 38));
+    if (dz > -back && dz < 45) return half + (9.3 - half) * Math.min(1, Math.max(0, (dz - 7) / 38));
   }
   return 9.3;
 }

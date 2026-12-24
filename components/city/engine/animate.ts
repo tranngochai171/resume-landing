@@ -73,6 +73,8 @@ export function animateWorld(e: Engine, dt: number, t: number) {
   W.spLight.instanceMatrix.needsUpdate = true;
 
   W.gates.forEach((g, i) => {
+    // Further away the fog swallows it.
+    g.g.visible = Math.abs(cz - g.g.position.z) < 1200;
     g.holo.material.opacity = 0.85 + 0.08 * Math.sin(t * 1.2 + i);
     g.holo.position.y = g.hy + Math.sin(t * 1.2 + i) * 0.35;
     g.scan.material.opacity = 0.3 + 0.12 * Math.sin(t * 1.2 + i);
