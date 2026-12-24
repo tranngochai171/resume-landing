@@ -36,4 +36,10 @@ test.describe('TOPY.OS page', () => {
     await openOs(page);
     await expect(page.locator('.os-btn-pink')).toHaveCSS('color', 'rgb(5, 5, 12)');
   });
+
+  test('the footer follows the calendar', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2027-03-01T00:00:00Z'));
+    await openOs(page);
+    await expect(page.locator('.os-footer')).toContainText('© 2027');
+  });
 });

@@ -7,7 +7,7 @@ import { BootLoader, type BootHandle } from './BootLoader';
 import { CyberTerminal } from './CyberTerminal';
 import { BreachSection, type BreachHandle } from './BreachSection';
 import { scramble } from './scramble';
-import { capitalize, yearsInWords } from '@/lib/experience';
+import { CAREER_START_YEAR, capitalize, yearsInWords } from '@/lib/experience';
 import { useYearsOfExperience } from '@/hooks/useYearsOfExperience';
 import './os.css';
 
@@ -719,7 +719,7 @@ export function CyberHome() {
           </div>
 
           <footer className="os-footer">
-            <span>© 2026 TRAN NGOC HAI · HCMC — TOPY.OS v2.6</span>
+            <span>© {CAREER_START_YEAR + years} TRAN NGOC HAI · HCMC — TOPY.OS v2.6</span>
             <span className="os-footer-right">
               <button type="button" className="os-footer-reboot" title="Replay boot sequence" onClick={reboot}>⟳ REBOOT SYSTEM</button>
               <a href="#top">↑ RETURN TO TOP</a>
