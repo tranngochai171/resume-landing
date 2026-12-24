@@ -5,6 +5,7 @@ import { buildCockpit, drawDash, type Cockpit } from './cockpit';
 import { buildShards, type Shards } from './shards';
 import { buildCraft, type Craft } from './craft';
 import { buildAirships, type Airships } from './airships';
+import { mergeStatic } from './merge';
 import { buildPost, type Post } from './post';
 import { CityAudio } from './audio';
 import { animateWorld } from './animate';
@@ -248,8 +249,9 @@ export class Engine {
     // Every step checks for disposal: an unmount or fallback mid-build stops the build right there.
     const slice = slicer(SLICE_MS, { cancelled: () => this.dead });
     await slice();
-    this.w = await buildWorld(scene, FOG, this.fonts, this.texCache, slice);
+    const W = (this.w = await buildWorld(scene, FOG, this.fonts, this.texCache, slice));
     if (this.dead) return;
+    await mergeStatic(scene, [W.track.g, W.dragon.g, W.dragon.pearl, ...W.clocks.flatMap((c) => [c.h, c.m])], slice);
     this.ck = buildCockpit(cam);
     this.drawDash();
     await slice();
