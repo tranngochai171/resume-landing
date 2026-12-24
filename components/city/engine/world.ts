@@ -722,6 +722,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     }),
   );
   streaks.frustumCulled = false;
+  streaks.visible = false;
   scene.add(streaks);
   await slice();
   const track = await buildTrack(scene, dragon.uni, fonts, slice);

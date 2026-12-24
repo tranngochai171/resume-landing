@@ -12,6 +12,8 @@ const isLit = (m: T.Material) =>
   (m as T.MeshStandardMaterial).isMeshStandardMaterial || (m as T.MeshLambertMaterial).isMeshLambertMaterial || (m as T.MeshPhongMaterial).isMeshPhongMaterial || (m instanceof T.ShaderMaterial && m.lights);
 
 const materialsOf = (d: Drawable) => (Array.isArray(d.material) ? d.material : [d.material]);
+/** Whether it, or something it belongs to, is not shown yet. */
+const isHidden = (o: T.Object3D | null): boolean => !!o && (!o.visible || isHidden(o.parent));
 
 /**
  * Compile every shader the city uses before its first frame, without blocking the page.
@@ -19,8 +21,9 @@ const materialsOf = (d: Drawable) => (Array.isArray(d.material) ? d.material : [
  * they are linked; the CPU part runs one object per slice. Without this, WebGL compiled on first
  * use, freezing the page for seconds while the flyover brought each gate into view.
  *
- * Resolves once the flyover can render; `ride` then compiles, in the background, the variants of
- * lit materials with the cockpit's two point lights, which riding needs.
+ * Resolves once the flyover can render; `ride` then compiles, in the background, what riding needs:
+ * the variants of lit materials with the cockpit's two point lights, and of everything that is first
+ * shown on the ride (three counts the lights then in view into every program, lit or not).
  */
 export async function warmUp(renderer: T.WebGLRenderer, scene: T.Scene, cam: T.Camera, cockpit: T.Object3D, extra: T.Material[], slice: Slice) {
   const reps = new Map<string, Drawable>();
@@ -63,7 +66,7 @@ export async function warmUp(renderer: T.WebGLRenderer, scene: T.Scene, cam: T.C
   await touchPrograms(renderer, materials, touched, slice);
   const ride = (async () => {
     await compile(
-      all.filter((d) => materialsOf(d).some(isLit)),
+      all.filter((d) => isHidden(d) || materialsOf(d).some(isLit)),
       true,
     );
     await touchPrograms(renderer, materials, touched, slice);
