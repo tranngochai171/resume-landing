@@ -10,7 +10,7 @@ import { gateMaterials, type GateMaterials } from './gates/paint';
 import { canvasTex, type Fonts } from './textures';
 import type { Slice } from './yield';
 
-export type Gate = { g: T.Group; holo: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; scan: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; hy: number };
+export type Gate = { g: T.Group; holo: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; scan: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; hy: number; /** Close enough to show in the wet road and in the mirrors. */ near: boolean };
 export type ClockHands = { h: T.Object3D; m: T.Object3D };
 export type GateBits = { gates: Gate[]; clocks: ClockHands[] };
 
@@ -89,7 +89,7 @@ export async function buildGates(scene: T.Scene, fonts: Fonts, slice: Slice): Pr
     scan.position.set(0, 0.06, 6);
     g.add(scan);
     scene.add(g);
-    gates.push({ g, holo, scan, hy });
+    gates.push({ g, holo, scan, hy, near: false });
   }
   return { gates, clocks };
 }

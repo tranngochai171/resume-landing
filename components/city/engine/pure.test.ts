@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CPS } from '../data';
-import { deadzone, drive, gearOf, introLogCount, introPct, introStatus, kmh, laneLimit, mkRng, railTop, rpmOf, sectorAt } from './pure';
+import { deadzone, drive, gearOf, introLogCount, introPct, introStatus, kmh, laneLimit, mkRng, railTop, rpmOf, sectorAt, tune, type Quality } from './pure';
 
 // The design's RNG, verbatim from the prototype: the city must be generated from the exact same sequence.
 // prettier-ignore
@@ -148,5 +148,34 @@ describe('drive', () => {
         if (Math.abs(b.z - CPS[0].z) < 6) expect(Math.abs(b.x)).toBeLessThan(6);
         if (Math.abs(b.z - CPS[4].z) < 6) expect(Math.abs(b.x)).toBeLessThan(7.5);
       });
+  });
+});
+
+describe('tune', () => {
+  /** A device that needs `ms` for a frame at pixel ratio 1 and `more` for the reflections, after a minute of riding. */
+  const settle = (ms: number, more: number, prMax = 1.25) => {
+    let q: Quality = { pr: 1, shine: false, tries: 2 }, shone = 0;
+    for (let i = 0; i < 40; i++) {
+      q = tune(q, Math.min(60, 1000 / (ms * q.pr ** 2 + (q.shine ? more : 0))), prMax);
+      if (q.shine) shone++;
+    }
+    return { ...q, shone };
+  };
+
+  it('mirrors the street where there are frames to spare', () => {
+    expect(settle(5, 3)).toMatchObject({ shine: true, tries: 2 });
+    expect(settle(5, 3).pr).toBeCloseTo(1.25, 1);
+  });
+
+  it('gives the reflections up for good where they cost the smooth ride, but keeps the picture sharp', () => {
+    const q = settle(10, 7);
+    expect(q).toMatchObject({ shine: false, tries: 0, shone: 2 });
+    expect(q.pr).toBeCloseTo(1.25, 1);
+  });
+
+  it('never tries them on a device that struggles already', () => {
+    const q = settle(40, 10);
+    expect(q).toMatchObject({ shine: false, tries: 2, shone: 0 });
+    expect(q.pr).toBeLessThan(0.8);
   });
 });

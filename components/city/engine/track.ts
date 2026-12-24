@@ -10,7 +10,7 @@ import { spray } from './animate';
 
 type RGB = [number, number, number];
 /** A piece of a vehicle. Painted pieces take the vehicle's own colour, `sign` pieces light up through the sign sheet. */
-type Part = { g: T.BufferGeometry; c?: RGB; gloss?: number; e?: RGB; paint?: boolean; sign?: boolean };
+export type Part = { g: T.BufferGeometry; c?: RGB; gloss?: number; e?: RGB; paint?: boolean; sign?: boolean };
 
 /** Everything that is only on the road during a race. */
 export type Track = {
@@ -32,15 +32,15 @@ const NOISE = 'float hs(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.y
 
 // ---- Vehicles: built from parts, front towards -z, standing on y = 0 ----
 
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new T.BoxGeometry(w, h, d).translate(x, y, z);
 
-/** A panel drawn from the side as [forward, up] points and pulled out to width `w`, with rounded edges and wheel arches. */
-function side(w: number, bevel: number, pts: [number, number][], arches: [number, number][] = []) {
+/** A panel drawn from the side as [forward, up] points and pulled out to width `w`, with rounded edges (`round` steps) and wheel arches. */
+export function side(w: number, bevel: number, pts: [number, number][], arches: [number, number][] = [], round = 3) {
   const s = new T.Shape();
   pts.forEach(([f, y], i) => (i ? s.lineTo(f, y) : s.moveTo(f, y)));
   for (const [f, r] of arches) s.lineTo(f + r, pts[0][1]).absarc(f, pts[0][1], r, 0, Math.PI, false);
   s.closePath();
-  const d = w - bevel * 2, g = new T.ExtrudeGeometry(s, { depth: d, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 12 });
+  const d = w - bevel * 2, g = new T.ExtrudeGeometry(s, { depth: d, bevelThickness: bevel, bevelSize: bevel, bevelSegments: round, curveSegments: 12 });
   return toCreasedNormals(g.translate(0, 0, -d / 2).rotateY(Math.PI / 2), 0.6);
 }
 
@@ -154,7 +154,7 @@ const PAINT: Record<CarKind, RGB[]> = {
   bus: [[0.02, 0.42, 0.4], [0.6, 0.14, 0.08], [0.1, 0.2, 0.5]],
 };
 
-function vehicle(parts: Part[]) {
+export function vehicle(parts: Part[]) {
   return mergeGeometries(
     parts.map(({ g, c = DARK, gloss = 0.4, e = [0, 0, 0], paint, sign: lit }) => {
       const q = g.index ? g.toNonIndexed() : g;
