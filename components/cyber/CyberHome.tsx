@@ -577,7 +577,7 @@ export function CyberHome() {
             {[{ n: years, suffix: 'p', label: 'YEARS SHIPPING' }, ...STATS].map((s) => (
               <div className="os-stat" data-reveal data-countup={s.n} key={s.label}>
                 <div className="os-stat-num">
-                  <span data-countup-num>0</span>
+                  <span data-countup-num>{s.n}</span>
                   {s.suffix === 'p' && <span className="p">+</span>}
                   {s.suffix === 'c' && <span className="c">+</span>}
                 </div>
