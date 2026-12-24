@@ -501,6 +501,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  /* As tall as with the switches in it, so that the label stays where it is when a race ends and they leave. */
+  min-height: 60px;
   padding: 14px clamp(12px, 3vw, 32px);
   font-size: 11px;
   letter-spacing: 0.18em;
@@ -583,8 +585,6 @@
   .city-top-left {
     flex: 1 1 0;
     min-width: 0;
-    /* As tall as the switches, which leave when a race ends. */
-    min-height: 32px;
     flex-wrap: nowrap;
     white-space: nowrap;
   }
@@ -610,6 +610,12 @@
   .city .city-tg,
   .city .city-classic-hud {
     letter-spacing: 0.1em;
+  }
+}
+/* The two switches of a race still fit beside the label without their key hints. */
+@media (max-width: 819px) {
+  .city-toggles .city-key {
+    display: none;
   }
 }
 .city-hints {

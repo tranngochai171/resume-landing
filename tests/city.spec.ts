@@ -183,8 +183,22 @@ test.describe('Neon City (3D)', () => {
     if (mobile) await boost.dispatchEvent('pointerup');
     else await page.keyboard.up('Shift');
 
+    /** How far down the label at the top left stands, in windows of three widths. */
+    const labelAt = async () => {
+      await setHidden(page, true);
+      const at: number[] = [];
+      for (const width of [1440, 1024, 800]) {
+        await page.setViewportSize({ width, height: 450 });
+        at.push(Math.round((await page.locator('.city-sector').boundingBox())!.y));
+      }
+      await setHidden(page, false);
+      return at;
+    };
+    const label = mobile ? [] : await labelAt();
+
     const card = page.getByRole('region', { name: 'Race result' });
     await expect(card).toBeVisible({ timeout: 300_000 });
+    if (!mobile) expect(await labelAt(), 'the label stays where it is when the race ends').toEqual(label);
     await expect(card).toContainText(/YOU WIN|THE DRAGON WINS/);
     await expect(card).toContainText('NEW BEST');
     await expect(panel).toBeHidden(); // no sector file pops up over a race
