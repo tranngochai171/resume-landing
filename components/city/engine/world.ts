@@ -620,7 +620,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     blending: T.AdditiveBlending,
     uniforms: { uScale: { value: (innerHeight * Math.min(devicePixelRatio || 1, 1.5)) / 1.3 } },
     vertexShader:
-      'attribute float aLife;attribute float aSize;varying float vL;varying float vNear;uniform float uScale;void main(){vL=aLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(260.,aSize*(1.+aLife*2.4)*uScale/max(1.,-mv.z));vNear=smoothstep(3.,16.,-mv.z);gl_Position=projectionMatrix*mv;}',
+      'attribute float aLife;attribute float aSize;varying float vL;varying float vNear;uniform float uScale;void main(){vL=aLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(260.,aSize*(1.+aLife*2.4)*uScale/max(1.,-mv.z));vNear=mix(1.,smoothstep(6.,38.,-mv.z),smoothstep(.15,.9,aSize));gl_Position=projectionMatrix*mv;}',
     fragmentShader:
       'varying float vL;varying float vNear;void main(){if(vL>=1.)discard;vec2 c=gl_PointCoord-.5;float r=length(c);if(r>.5)discard;float a=smoothstep(.5,0.,r);vec3 hot=vec3(1.9,1.6,1.);vec3 mid=vec3(1.8,.7,.15);vec3 cool=vec3(.9,.12,.04);vec3 col=vL<.3?mix(hot,mid,vL/.3):mix(mid,cool,(vL-.3)/.7);gl_FragColor=vec4(col,a*pow(1.-vL,1.4)*.38*vNear);}',
   });
