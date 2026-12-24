@@ -12,10 +12,12 @@ import { animateWorld } from './animate';
 import { intro, ride } from './ride';
 import { endRace, readBest, startRace, type Best } from './raceMode';
 import type { Race } from './race';
-import { deadzone } from './pure';
+import { deadzone, tune } from './pure';
 import { applyAssets, fetchTextures, reserveAssetSlots, type AssetSlots } from './assets';
+import { fetchArms, wearArms } from './arms';
+import { fetchPeople } from './street/people';
 import { postMaterials, warmUp } from './warm';
-import { CANCELLED, slicer } from './yield';
+import { CANCELLED, slicer, yieldToMain } from './yield';
 import type { Fonts } from './textures';
 
 export type CityCallbacks = {
@@ -85,12 +87,12 @@ export class Engine {
   v3 = new T.Vector3();
   m4 = new T.Matrix4();
 
-  private texCache = new Map<string, T.CanvasTexture>();
   private loaded: T.Texture[] = [];
   private env: T.WebGLRenderTarget | null = null;
   private slots: AssetSlots | null = null;
   private pr = 1;
   private prMax = 1;
+  private tries = 2;
   private perf = { acc: 0, n: 0, cool: 2 };
   private dead = false;
   private failed = false;
@@ -244,20 +246,21 @@ export class Engine {
     this.cam = cam;
     scene.add(cam);
     cam.updateMatrixWorld();
-    const textures = fetchTextures(r.capabilities.getMaxAnisotropy());
+    const aniso = r.capabilities.getMaxAnisotropy(), textures = fetchTextures(aniso), arms = fetchArms(), people = fetchPeople();
     // Build in short slices so the page (SKIP, keys) stays responsive and no task blocks the thread.
     // Every step checks for disposal: an unmount or fallback mid-build stops the build right there.
     const slice = slicer(SLICE_MS, { cancelled: () => this.dead });
     await slice();
-    const W = (this.w = await buildWorld(scene, FOG, this.fonts, this.texCache, slice));
+    const W = (this.w = await buildWorld(scene, FOG, this.fonts, slice));
     if (this.dead) return;
     await mergeStatic(scene, [W.track.g, W.dragon.g, W.dragon.pearl, ...W.clocks.flatMap((c) => [c.h, c.m])], slice);
-    this.ck = buildCockpit(cam);
+    this.ck = await buildCockpit(cam, W.mirrors.uni, slice);
     this.drawDash();
     await slice();
     this.shards = buildShards(scene);
     this.craft = buildCraft(scene, this.w.sp);
     this.airships = buildAirships(scene, this.fonts);
+    W.mirrors.lights(scene);
     this.slots = reserveAssetSlots(r, scene);
     try {
       this.post = buildPost(r, scene, cam, w, h);
@@ -286,6 +289,9 @@ export class Engine {
     if (this.dead) return;
     ride.catch((e) => e !== CANCELLED && console.warn('[city] warm-up', e));
     const slots = this.slots;
+    // Put everything that moves in its place before the surroundings are photographed for the metal: until then all flying cars stand on the very spot the picture is taken from.
+    intro(this, 0, 0);
+    animateWorld(this, 0, 0);
     textures
       .then((t) => applyAssets(r, scene, this.w.uni, slots, t, this.ck.ck, () => this.dead))
       .then((res) => {
@@ -294,6 +300,16 @@ export class Engine {
         if (this.dead) this.releaseAssets();
       })
       .catch((e) => console.warn('[city] assets', e));
+    const upload = async (t: T.Texture) => {
+      await yieldToMain();
+      if (this.dead) throw CANCELLED;
+      r.initTexture(t);
+    };
+    arms
+      .then((a) => a && wearArms(this.ck.arms, a, aniso, upload))
+      .then(() => people)
+      .then((p) => p && this.w.fill(p, aniso, upload))
+      .catch((e) => e !== CANCELLED && console.warn('[city] people', e));
     // Resizes during the build were ignored (see resize()); apply the current size once, then go live.
     this.running = true;
     this.resize();
@@ -387,9 +403,10 @@ export class Engine {
     this.w.rain.visible = this.rainK > 0.004;
     this.w.rain.material.uniforms.uA.value = this.rainK;
     this.audio.update();
+    this.w.mirrors.render(this.renderer, this.scene, this.cam, real, this.S.phase === 'ride' && this.ck.ck.visible);
     if (this.post) this.post.composer.render();
     else this.renderer.render(this.scene, this.cam);
-    // Adaptive resolution: drop the pixel ratio under 42 fps, raise it again above 57.
+    // Adapt the resolution and the reflections to what this device can do.
     const P = this.perf;
     if (!document.hidden) {
       P.acc += real;
@@ -400,13 +417,16 @@ export class Engine {
         P.acc = 0;
         P.n = 0;
         if (P.cool <= 0) {
-          let np = this.pr;
-          if (fps < 42) np = Math.max(0.55, this.pr - 0.15);
-          else if (fps > 57) np = Math.min(this.prMax, this.pr + 0.08);
-          if (Math.abs(np - this.pr) > 0.01) {
-            this.pr = np;
-            this.renderer.setPixelRatio(np);
-            this.post?.composer.setPixelRatio(np);
+          const M = this.w.mirrors, { pr, shine, tries } = tune({ pr: this.pr, shine: M.on, tries: this.tries }, fps, this.prMax);
+          this.tries = tries;
+          if (shine !== M.on) {
+            M.on = shine;
+            P.cool = 2.5;
+          }
+          if (Math.abs(pr - this.pr) > 0.01) {
+            this.pr = pr;
+            this.renderer.setPixelRatio(pr);
+            this.post?.composer.setPixelRatio(pr);
             this.resize();
             P.cool = 2.5;
           }
@@ -426,6 +446,7 @@ export class Engine {
     }
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
+    this.w.mirrors.resize(w * this.pr, h * this.pr);
     this.w.fire.pts.material.uniforms.uScale.value = (h * Math.min(devicePixelRatio || 1, 1.5)) / 1.3;
   }
 
@@ -611,7 +632,7 @@ export class Engine {
     Object.values(this.timers).forEach((id) => clearTimeout(id));
     this.audio.dispose();
     if (this.scene) disposeScene(this.scene);
-    this.texCache.forEach((t) => t.dispose());
+    this.w?.mirrors.dispose();
     this.releaseAssets();
     if (this.post) {
       this.post.composer.passes.forEach((p) => p.dispose());

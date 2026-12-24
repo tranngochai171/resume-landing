@@ -23,7 +23,7 @@ const plain = (o: T.Object3D): o is T.Mesh<T.BufferGeometry, T.Material> => {
  * parts, and a phone or a laptop is held up by the number of draw calls, not by their few triangles.
  * List everything that moves, or is shown and hidden, in `moving`: it stays as it is, with all that hangs below it.
  */
-export async function mergeStatic(scene: T.Scene, moving: T.Object3D[], slice: Slice) {
+export async function mergeStatic(scene: T.Object3D, moving: T.Object3D[], slice: Slice) {
   const sets = new Map<T.Material, T.Mesh[]>();
   const visit = (o: T.Object3D) => {
     if (moving.includes(o)) return;

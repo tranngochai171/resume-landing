@@ -69,5 +69,20 @@ export function drive(b: Bike, dt: number, c: { thr: number; brk: number; turn: 
   b.z -= b.v * dt;
 }
 
+/** How good the picture is: its sharpness (pixel ratio), whether the street is mirrored, and how often that may still be tried. */
+export type Quality = { pr: number; shine: boolean; tries: number };
+
+/**
+ * One step towards what the frame rate allows. Reflections cost a second look at the street: they come last, once a
+ * fully sharp picture leaves frames to spare, they are the first to go, and they stay away after being too much twice.
+ */
+export function tune(q: Quality, fps: number, prMax: number): Quality {
+  if (q.shine && fps < 54) return { ...q, shine: false, tries: q.tries - 1 };
+  if (fps < 42) return { ...q, pr: Math.max(0.55, q.pr - 0.15) };
+  if (fps <= 57) return q;
+  if (q.pr < prMax - 0.01) return { ...q, pr: Math.min(prMax, q.pr + 0.08) };
+  return { ...q, shine: q.tries > 0 };
+}
+
 /** Rail progress dot position (percent) for avenue position `z`. */
 export const railTop = (z: number) => Math.max(0, Math.min(100, ((150 - z) / (150 + 2450)) * 100));

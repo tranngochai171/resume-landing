@@ -326,17 +326,17 @@ export function CityHome() {
               </div>
             )}
             {!mobile && !s.race && (
-              <div className="city-toggles">
+              <div className="city-toggles city-toggles--all">
                 <button type="button" className="city-tg city-tg--sfx" style={{ color: cols.sfx }} aria-pressed={s.sfx} onClick={act((h) => h.toggleSfx())}>
                   ♪ {s.sfx ? 'LOFI ON' : 'LOFI OFF'} <span className="city-key">[M]</span>
                 </button>
                 <button type="button" className="city-tg city-tg--eng" style={{ color: cols.eng }} aria-pressed={s.eng} title="Engine / rotor sound" onClick={act((h) => h.toggleEng())}>
                   ⚙ {s.eng ? 'ENGINE ON' : 'ENGINE OFF'} <span className="city-key">[N]</span>
                 </button>
-                <button type="button" className="city-tg city-tg--rain" style={{ color: cols.rain }} aria-pressed={s.rain} title="Toggle rain" onClick={act((h) => h.toggleRain())}>
+                <button type="button" className="city-tg city-tg--rain" style={{ color: cols.rain }} aria-pressed={s.rain} title="Toggle rain [R]" onClick={act((h) => h.toggleRain())}>
                   {s.rain ? 'RAIN ON' : 'RAIN OFF'} <span className="city-key">[R]</span>
                 </button>
-                <button type="button" className="city-tg city-tg--cruise" style={{ color: cols.cruise }} aria-pressed={s.cruise} title="Autopilot that never stops - loops the city forever" onClick={act((h) => h.toggleCruise())}>
+                <button type="button" className="city-tg city-tg--cruise" style={{ color: cols.cruise }} aria-pressed={s.cruise} title="Autopilot that never stops - loops the city forever [L]" onClick={act((h) => h.toggleCruise())}>
                   {s.cruise ? 'CRUISE ∞ ON' : 'CRUISE ∞'} <span className="city-key">[L]</span>
                 </button>
                 <button type="button" className="city-tg city-tg--auto" style={{ color: cols.auto }} aria-pressed={autoOn} onClick={act((h) => h.toggleAuto())}>

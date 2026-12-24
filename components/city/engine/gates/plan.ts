@@ -19,3 +19,6 @@ export const isLamp = (side: number, z: number) => !onSquare({ x: 12.6, z, w: 1,
 
 /** Whether a building of width w and depth d at x, z would stand on a landmark's open ground. */
 export const onSquare = (b: { x: number; z: number; w: number; d: number }) => OPEN.some((o) => Math.abs(b.x) - b.w / 2 < 50 && b.z - b.d / 2 < o.from && b.z + b.d / 2 > o.to);
+
+/** Whether anything hanging along the avenue between z0 and z1 would be in the way of a landmark. */
+export const nearGate = (z0: number, z1: number) => CPS.some((c) => Math.max(z0, z1) > c.z - (c.id === 'stack' ? 210 : 45) && Math.min(z0, z1) < c.z + (c.id === 'stack' ? 70 : 45));

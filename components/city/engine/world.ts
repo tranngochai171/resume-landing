@@ -1,11 +1,24 @@
 import * as T from 'three';
 import { CPS } from '../data';
 import { mkRng } from './pure';
-import { canvasTex, radialTex, signTex, type Fonts } from './textures';
+import type { Upload } from './models';
+import { canvasTex, type Fonts } from './textures';
 import { buildGates, type GateBits } from './monuments';
-import { isLamp, onSquare, OPEN } from './gates/plan';
+import { isLamp, nearGate, onSquare } from './gates/plan';
 import { buildDragon, type Dragon } from './dragon';
 import { buildTrack, type Track } from './track';
+import type { People } from './street/people';
+import { buildCrowd, type Traffic } from './street/crowd';
+import { buildHouses, type House } from './street/houses';
+import { Glow, type RGB } from './street/light';
+import { Mirrors, shines } from './street/mirrors';
+import { buildRoad } from './street/road';
+import { lightOf, Signs } from './street/signs';
+import { buildScreens } from './street/screens';
+import { buildWires } from './street/wires';
+import { SELLS, type RoomKind } from './street/rooms';
+import { lantern } from './street/stalls';
+import { Row, type Copy } from './street/things';
 import type { Slice } from './yield';
 
 export type Uni = {
@@ -15,6 +28,7 @@ export type Uni = {
   uDist: { value: T.Texture };
   uWN: { value: T.Texture };
   uTex: { value: number };
+  uGlow: { value: T.Texture };
 };
 
 /** A flying car of the sky-traffic grid. `_y` is its current (clearance-adjusted) height. */
@@ -47,6 +61,13 @@ export type World = GateBits & {
   rain: T.LineSegments<T.BufferGeometry, T.ShaderMaterial>;
   streaks: T.LineSegments<T.BufferGeometry, T.ShaderMaterial>;
   track: Track;
+  /** What is only drawn near the rider, and the reflections in the wet road and in the mirrors of the bike. */
+  rows: Row[];
+  traffic: Traffic;
+  /** Puts the people in the street once they have arrived. */
+  fill: (p: People, maxAniso: number, upload: Upload) => Promise<void>;
+  mirrors: Mirrors;
+  glow: Glow;
 };
 
 type Blk = { x: number; z: number; w: number; d: number; h: number; s: number; tube?: boolean };
@@ -61,12 +82,13 @@ const HS = 'float hs(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+
  * Every rnd() call happens in the design's order so the seeded city matches it exactly.
  * `slice()` hands the main thread back between steps so the build never blocks input.
  */
-export async function buildWorld(scene: T.Scene, FOG: T.Color, fonts: Fonts, texCache: Map<string, T.CanvasTexture>, slice: Slice): Promise<World> {
+export async function buildWorld(scene: T.Scene, FOG: T.Color, fonts: Fonts, slice: Slice): Promise<World> {
   const rnd = mkRng(1337),
     R = (a: number, b: number) => a + (b - a) * rnd();
   const ph1 = new T.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
   ph1.needsUpdate = true;
-  const uni: Uni = { uTime: { value: 0 }, fogColor: { value: FOG }, fogDensity: { value: 0.0019 }, uDist: { value: ph1 }, uWN: { value: ph1 }, uTex: { value: 0 } };
+  const glow = new Glow();
+  const uni: Uni = { uTime: { value: 0 }, fogColor: { value: FOG }, fogDensity: { value: 0.0019 }, uDist: { value: ph1 }, uWN: { value: ph1 }, uTex: { value: 0 }, uGlow: { value: glow.tex } };
   scene.add(new T.HemisphereLight(0x6a3aa0, 0x120818, 1.1));
 
   const sky = new T.Mesh(
@@ -126,26 +148,40 @@ export async function buildWorld(scene: T.Scene, FOG: T.Color, fonts: Fonts, tex
 
   const bGeo = new T.BoxGeometry(1, 1, 1);
   bGeo.translate(0, 0.5, 0);
-  const bVert = `varying vec3 vW;varying vec3 vN;varying float vS;varying float vH;
+  const bVert = `varying vec3 vW;varying vec3 vN;flat varying float vS;flat varying float vH;
 void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.0);vW=w.xyz;vN=normalize(mat3(instanceMatrix)*normal);
 vS=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);vH=instanceMatrix[1][1];gl_Position=projectionMatrix*viewMatrix*w;}`;
-  const bFrag = `uniform vec3 fogColor;uniform float fogDensity;uniform float uTime;uniform sampler2D uDist;uniform float uTex;varying vec3 vW;varying vec3 vN;varying float vS;varying float vH;
+  const bFrag = `uniform vec3 fogColor;uniform float fogDensity;uniform float uTime;uniform sampler2D uDist;uniform float uTex;varying vec3 vW;varying vec3 vN;flat varying float vS;flat varying float vH;
 ${HS}
-void main(){vec3 n=normalize(vN);vec3 col;
+/** How much of a stripe of half width r around x covers a pixel w wide. */
+float bar(float x,float r,float w){return clamp((r-abs(x))/w+.5,0.,1.);}
+void main(){vec3 n=normalize(vN),V=normalize(vW-cameraPosition),col;float s2=fract(vS*7.31),s3=fract(vS*23.7);
 if(n.y>0.5){col=vec3(.03,.025,.05);}else{
-vec2 uv=abs(n.x)>0.5?vec2(vW.z,vW.y):vec2(vW.x,vW.y);
-vec2 cs=vec2(2.6+vS*1.8,3.6);vec2 g2=uv/cs;vec2 id=floor(g2);vec2 f=fract(g2);
-vec2 fw=fwidth(g2);float px=max(fw.x,fw.y);
-float win=smoothstep(.2-fw.x,.2+fw.x,f.x)*smoothstep(.8+fw.x,.8-fw.x,f.x)*smoothstep(.28-fw.y,.28+fw.y,f.y)*smoothstep(.78+fw.y,.78-fw.y,f.y);
-float band=step(.84,vS);win=mix(win,step(.35,f.y)*step(f.y,.6),band);
-float h=hs(id+vec2(vS*97.,vS*13.));float lit=step(.6+vS*.22,h);
-if(band>.5)lit=step(.4,hs(vec2(id.y,vS*51.)));
-float tc=hs(id*1.37+5.3);vec3 wc=tc<.62?vec3(1.,.62,.34):(tc<.86?vec3(.55,.78,.92):vec3(.9,.38,.62));
-if(band>.5)wc=vS>.92?vec3(.25,1.,1.2):vec3(1.2,.3,.75);
-float fl=1.;
-vec3 base=vec3(.03,.026,.05)+vec3(.35,.06,.28)*exp(-vW.y*.05)*.5;base*=.8+.4*hs(vec2(floor(uv.x/6.),vS*7.));
-float far=smoothstep(.12,.45,px);float ints=.35+.65*hs(id*2.1+.7);float grad=mix(.7,1.15,f.y);base*=mix(1.,.72+.56*texture2D(uDist,uv*vec2(.025,.018)+vS).r,uTex);col=base+mix(win*lit*wc*ints*grad,vec3(.08,.06,.05),far)*.62*fl;
-float roof=step(vH-1.,vW.y)*step(.6,vS);col+=roof*(vS>.8?vec3(1.3,.2,.75):vec3(.18,1.05,1.35));}
+vec2 uv=abs(n.x)>0.5?vec2(vW.z,vW.y):vec2(vW.x,vW.y),fw=fwidth(uv)+1e-4;float kind=floor(s2*4.);
+// Bays and storeys: narrow for flats, wide for offices.
+vec2 cs=kind<1.?vec2(3.1,3.3):kind<2.?vec2(1.6,3.8):kind<3.?vec2(5.2,3.6):vec2(2.4,3.6),g2=uv/cs,id=floor(g2),q=(fract(g2)-.5)*cs;float far=smoothstep(.25,1.1,max(fw.x/cs.x,fw.y/cs.y)*1.6);
+float h=hs(id+vec2(vS*97.,vS*13.)),row=hs(vec2(id.y,vS*51.)),lit;vec2 half_=cs*.5-vec2(kind<1.?.75:kind<2.?.1:kind<3.?.35:.45,kind<2.?.7:.55);
+// Offices light whole floors, flats single rooms.
+lit=kind<1.?step(.66,h):kind<2.?step(.62,row)*step(.25,h)+step(.95,h):kind<3.?step(.78,row)+step(.9,h):step(.72,h);lit=min(1.,lit);
+float win=bar(q.x,half_.x,fw.x)*bar(q.y,half_.y,fw.y),tc=hs(id*1.37+5.3);vec3 wc=kind>.5&&kind<2.5?mix(vec3(.72,.9,1.),vec3(1.,.84,.62),step(.5,s3)):tc<.6?vec3(1.,.64,.36):tc<.8?vec3(.62,.82,1.):tc<.93?vec3(1.,.42,.7):vec3(.5,1.,.85);
+// Inside: ceiling light, a darker foot, blinds half down, somebody's shelf.
+float in_=mix(.5,1.15,smoothstep(-half_.y,half_.y,q.y))*(.45+.55*hs(id*2.1+.7));in_*=1.-.55*step(half_.y*(1.-1.5*hs(id+9.)),q.y)*step(.55,hs(id*3.3));in_*=mix(.62,1.,bar(q.x,half_.x*(.35+.6*hs(id*5.1)),.05));
+// Walls: pale concrete, dark metal or glass, with ribs that catch the light.
+vec3 wall=kind<1.?mix(vec3(.085,.07,.1),vec3(.12,.085,.09),s3):kind<2.?vec3(.028,.032,.055):kind<3.?vec3(.05,.045,.075):vec3(.065,.055,.09);
+float rib=kind<1.?bar(q.x-cs.x*.5+.1,.16,fw.x)+bar(q.x+cs.x*.5-.1,.16,fw.x):kind<2.?bar(abs(q.x)-cs.x*.5,.05,fw.x):0.,slab=bar(abs(q.y)-cs.y*.5,.16,fw.y);
+wall*=(1.+.55*rib+.4*slab)*mix(1.,.6+.8*texture2D(uDist,uv*vec2(.03,.016)+vS).r,uTex);
+// The street shines up the lowest floors, in the colour of what hangs there.
+vec3 glowC=mix(vec3(.62,.12,.42),mix(vec3(.12,.42,.6),vec3(.62,.36,.16),step(.75,s3)),step(.5,s3));wall+=glowC*exp(-max(0.,vW.y-4.)*.075)*(.17+.1*rib+.1*slab)*step(abs(vW.x),60.);
+wall+=vec3(.05,.022,.07)*exp(-vW.y*.012);
+// Glass holds a pale sheet of the sky at a flat angle.
+float fr=pow(1.-abs(dot(n,V)),3.);vec3 glass=mix(vec3(.012,.014,.028),vec3(.17,.08,.24)*(.5+.5*hs(vec2(id.x,floor(id.y/3.)))),fr*(kind<1.?.35:.9));
+col=mix(wall,glass+lit*wc*in_*.72,win);col=mix(col,mix(wall,glass,.5)+wc*(kind<1.?.085:kind<2.?.13:.09),far);
+// Balconies break up the flats.
+if(kind<1.&&far<1.){float b=bar(q.y+cs.y*.5-.55,.5,fw.y)*step(.35,hs(vec2(id.x,vS*3.)));col=mix(col,wall*1.5*(.75+.25*step(.5,fract(uv.x*4.)))+lit*wc*.05,b*(1.-far)*.9);}
+// Light lines: up the corners of some, along the crown of others.
+vec3 nc=vS>.8?vec3(1.3,.2,.75):vS>.62?vec3(.18,1.05,1.35):vec3(1.25,.8,.3);
+if(kind>.5&&kind<1.5&&s3>.45)col+=nc*bar(fract(uv.x/cs.x/6.+.5/6.)*6.*cs.x-.5*cs.x,.09,fw.x)*step(12.,vW.y)*.8;
+col+=nc*step(vH-1.,vW.y)*step(.6,vS);if(kind>2.5&&s3>.6)col+=nc*bar(mod(vW.y,28.8)-.4,.16,fw.y)*step(14.,vW.y)*.6;}
 float d=length(vW-cameraPosition);float fg=1.-exp(-d*d*fogDensity*fogDensity);
 gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
   const bMat = new T.ShaderMaterial({ uniforms: uni, vertexShader: bVert, fragmentShader: bFrag });
@@ -158,75 +194,12 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
     bim.setMatrixAt(i, m);
   });
   bim.frustumCulled = false;
-  scene.add(bim);
+  scene.add(shines(bim));
   await slice();
 
-  const tMat = new T.ShaderMaterial({
-    uniforms: uni,
-    vertexShader: `varying vec3 vW;varying vec3 vN;varying float vS;varying vec3 vC;varying vec3 vCt;varying vec3 vSc;
-void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.0);vW=w.xyz;vN=normalize(mat3(instanceMatrix)*normal);vCt=instanceMatrix[3].xyz;
-vSc=vec3(instanceMatrix[0][0],instanceMatrix[1][1],instanceMatrix[2][2]);vS=fract(sin(dot(vCt.xz,vec2(12.9898,78.233)))*43758.5453);
-#ifdef USE_INSTANCING_COLOR
-vC=instanceColor;
-#else
-vC=vec3(.6);
-#endif
-gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `uniform vec3 fogColor;uniform float fogDensity;uniform float uTime;uniform sampler2D uDist;uniform float uTex;varying vec3 vW;varying vec3 vN;varying float vS;varying vec3 vC;varying vec3 vCt;varying vec3 vSc;
-${HS}
-void main(){vec3 n=normalize(vN);vec3 col;float side=sign(vCt.x);vec3 fac=vC*.13;float grm=texture2D(uDist,vec2(vW.z*.05+vS,vW.y*.035)).r;fac*=mix(1.,.62+.76*grm,uTex);
-if(n.y>.5){col=vec3(.035,.03,.05);}
-else if(n.x*side<-.5){
- float fl=floor(vW.y/3.4);float fy=fract(vW.y/3.4);float u=(vW.z-vCt.z)/vSc.z+.5;
- float inner=step(.06,u)*step(u,.94);
- if(fl<1.){
-  vec3 shop=mix(vec3(1.,.74,.45),vec3(.78,1.,.95),step(.55,hs(vec2(vS,3.))));
-  vec3 shut=vec3(.08,.07,.1);
-  col=mix(fac,mix(shop*.5,shut,step(.75,vS)),inner);
- } else {
-  col=fac;
-  float wx=fract(u*2.);vec2 fw=vec2(fwidth(u*2.),fwidth(vW.y/3.4));
-  float win=smoothstep(.14-fw.x,.14+fw.x,wx)*smoothstep(.86+fw.x,.86-fw.x,wx)*smoothstep(.3-fw.y,.3+fw.y,fy)*smoothstep(.86+fw.y,.86-fw.y,fy);
-  float h=hs(vec2(fl,floor(u*2.))+vS*31.);float lit=step(.42,h);
-  vec3 wc=(h>.8?vec3(.6,.82,.9):vec3(1.,.64,.36))*(.45+.55*hs(vec2(fl*1.7,floor(u*2.))+vS));
-  float far=smoothstep(.15,.5,max(fw.x,fw.y));
-  col+=mix(win*lit*wc*mix(.75,1.1,fy),vec3(.16,.12,.09),far)*.6;
-  float rail=smoothstep(.1-fw.y,.1+fw.y,fy)*smoothstep(.3+fw.y,.3-fw.y,fy);col=mix(col,vec3(.03,.025,.04),rail*.55*(1.-far));
-  float slab=smoothstep(.1+fw.y,.1-fw.y,fy)*(1.-far*.7);float neon=step(.87,hs(vec2(fl*3.1,vS)));
-  col=mix(col,vS>.5?vec3(.9,.15,.55):vec3(.12,.75,.95),slab*neon);
-  col=mix(col,vec3(.03,.025,.04),slab*(1.-neon));
- }
-} else { col=vC*.07+vec3(.22,.04,.16)*exp(-vW.y*.08)*.4; }
-float d=length(vW-cameraPosition);float fg=1.-exp(-d*d*fogDensity*fogDensity);
-gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`,
-  });
-  const tim = new T.InstancedMesh(bGeo, tMat, tubes.length);
-  const pastel = [[1, 0.85, 0.45], [0.45, 0.9, 0.85], [1, 0.6, 0.7], [0.6, 1, 0.7], [0.55, 0.75, 1], [1, 0.95, 0.85], [1, 0.65, 0.4]];
-  tubes.forEach((b, i) => {
-    p.set(b.x, 0, zOf(b));
-    sc.set(b.w, b.h, b.d);
-    m.compose(p, q, sc);
-    tim.setMatrixAt(i, m);
-    const c = pastel[(rnd() * pastel.length) | 0];
-    tim.setColorAt(i, new T.Color(c[0], c[1], c[2]));
-  });
-  tim.frustumCulled = false;
-  scene.add(tim);
-  await slice();
-  // Balcony AC units on the tube houses (own RNG stream).
-  const ar = mkRng(99), acs: V3[] = [];
-  tubes.forEach((b) => {
-    const fl = Math.floor(b.h / 3.4);
-    for (let k = 2; k < fl; k++) if (ar() < 0.38) acs.push([b.s * 18.72, k * 3.4 + 0.75, zOf(b) + (ar() - 0.5) * (b.d - 1.4)]);
-  });
-  const acM = new T.InstancedMesh(new T.BoxGeometry(0.55, 0.62, 0.95), new T.MeshStandardMaterial({ color: 0x3a3842, roughness: 0.7, metalness: 0.3 }), acs.length);
-  acs.forEach((a, i) => {
-    m.compose(p.set(a[0], a[1], a[2]), q.identity(), one);
-    acM.setMatrixAt(i, m);
-  });
-  acM.frustumCulled = false;
-  scene.add(acM);
-  await slice();
+  // Colours of the tube houses; street/houses.ts builds them once their signs are known.
+  const pastel: RGB[] = [[1, 0.85, 0.45], [0.45, 0.9, 0.85], [1, 0.6, 0.7], [0.6, 1, 0.7], [0.55, 0.75, 1], [1, 0.95, 0.85], [1, 0.65, 0.4]];
+  const paint = tubes.map(() => pastel[(rnd() * pastel.length) | 0]);
 
   // Landmark towers far down the avenue: a stepped spire and a round tower with a helipad.
   // uDist/uTex are bound (uTex 0 = untextured, as in the design) so no sampler is left without a texture.
@@ -286,84 +259,26 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`,
   // The design drew an (unused) road texture here with 2600 random specks (5 rnd() each);
   // burn the same draws so everything seeded after it lands where the design put it.
   for (let i = 0; i < 2600 * 5; i++) rnd();
-  const roadM = new T.ShaderMaterial({
-    uniforms: uni,
-    vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform vec3 fogColor;uniform float fogDensity;uniform float uTime;uniform sampler2D uDist;uniform sampler2D uWN;uniform float uTex;varying vec3 vW;
-${HS}
-float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+1.),f.x),f.y);}
-float fbm(vec2 p){return vn(p)*.55+vn(p*2.07)*.3+vn(p*4.3)*.15;}
-vec3 fac(float y,float z,float s,float blur){vec3 c=vec3(0.);
- float hz=hs(vec2(floor(z/7.),s));vec3 sc=hz<.3?vec3(1.,.55,.25):hz<.55?vec3(.2,.8,1.):hz<.8?vec3(1.,.25,.6):vec3(.9,.8,.6);
- sc=mix(sc,vec3(.6,.5,.55),smoothstep(2.,6.,blur));c+=sc*smoothstep(.5,1.3,y)*smoothstep(4.6,3.7,y)*.5;
- vec2 g=vec2(z/2.6,(y-4.)/3.4);vec2 id=floor(g);vec2 f=fract(g)-.5;
- float lit=step(.55,hs(id+s*7.));float blob=smoothstep(.55,.12,length(f*vec2(1.,1.4)));
- vec3 wc=hs(id+3.)<.7?vec3(1.,.62,.32):vec3(.4,.78,1.);
- c+=mix(wc*lit*blob,vec3(.09,.07,.06),smoothstep(.6,2.5,blur))*.4*step(4.,y);
- float vz=fract(z/11.)-.5;float vs=step(.8,hs(vec2(floor(z/11.),s+9.)))*smoothstep(4.,6.,y)*smoothstep(18.,13.,y)*smoothstep(.12,.03,abs(vz));
- c+=(s<0.?vec3(1.,.25,.6):vec3(.25,.85,1.1))*vs*.7*(1.-smoothstep(3.,8.,blur));return c;}
-float built(float z){return 1.${OPEN.map((o) => `-smoothstep(${o.from.toFixed(1)},${(o.from - 4).toFixed(1)},z)*smoothstep(${o.to.toFixed(1)},${(o.to + 4).toFixed(1)},z)`).join('')};}
-void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
- float n=fbm(p*.16);float n2=fbm(p*.7+7.);float wet=smoothstep(.45,.62,n)*.7+.3;
- vec2 pr=(vec2(vn(p*1.7),vn(p*1.7+5.))-.5)*.05*(1.-wet*.7);vec3 wn=texture2D(uWN,p*.06).xyz*2.-1.;pr+=wn.xy*.03*uTex*(1.-wet*.5);
- vec3 N=normalize(vec3(pr.x,1.,pr.y));vec3 R=reflect(V,N);
- float sx=R.x<0.?-1.:1.;R.x=sx*max(abs(R.x),.003);
- float tt=(sx*18.8-vW.x)/R.x;vec3 h=vW+R*tt;float lt=(sx*10.9-vW.x)/R.x;vec3 h2=vW+R*lt;
- float blur=(fwidth(h.z)+fwidth(h.y))*(1.+(1.-wet)*3.);float lb=fwidth(h2.z)+fwidth(h2.y);
- vec3 refl=fac(h.y,h.z,sx,blur)*exp(-tt*.01)*smoothstep(60.,30.,h.y)*built(h.z);
- float lz=h2.z-(sx>0.?19.:0.);float lm=abs(fract(lz/38.)-.5)*38.;
- refl+=vec3(1.,.72,.45)*smoothstep(.5+lb,0.,abs(h2.y-9.85))*smoothstep(1.3+lb,.2,lm)*exp(-lt*.01)*1.1*built(h2.z);
- refl+=mix(vec3(.34,.07,.3)*.3,vec3(.015,.01,.03),smoothstep(0.,.25,R.y));
- refl*=step(0.,R.y);
- float fres=.03+.97*pow(1.-max(0.,-V.y),5.);
- vec3 base=vec3(.045,.04,.058)*(.65+.7*n2)*mix(1.,.6,wet);float ag=texture2D(uDist,p*.045).r;base*=mix(1.,.5+ag*1.1,uTex);
- float fx=fwidth(vW.x),fz=fwidth(vW.z)/48.;float dash=smoothstep(.43+fz,.43-fz,fract(vW.z/48.));
- float lane=0.;for(int k=-1;k<=1;k++){lane=max(lane,smoothstep(.1+fx,.1-fx,abs(vW.x-float(k)*5.5)));}
- base+=vec3(.2,.21,.24)*lane*dash*mix(1.,.6,wet);
- base+=vec3(1.1,.18,.6)*smoothstep(.12+fx,.12-fx,abs(vW.x+10.75))+vec3(.15,.85,1.1)*smoothstep(.12+fx,.12-fx,abs(vW.x-10.75));
- base+=(vec3(1.,.18,.6)*exp(-abs(vW.x+10.9)*1.2)+vec3(.15,.8,1.)*exp(-abs(vW.x-10.9)*1.2))*.06*wet;
- vec3 col=base+refl*fres*wet*1.1;
- float d=length(vW-cameraPosition);float fg=1.-exp(-d*d*fogDensity*fogDensity);
- gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`,
-  });
-  const road = new T.Mesh(new T.PlaneGeometry(22, LEN), roadM);
-  road.rotation.x = -Math.PI / 2;
-  road.position.set(0, 0, ZC);
-  scene.add(road);
+  const mirrors = new Mirrors();
+  buildRoad(scene, uni, mirrors.uni);
   const ground = new T.Mesh(new T.PlaneGeometry(8000, 8000), new T.MeshBasicMaterial({ color: 0x07050c }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.05;
   scene.add(ground);
   await slice();
-  const walkM = new T.MeshStandardMaterial({ color: 0x17131f, roughness: 0.7 });
   const neon = (r: number, g: number, b: number) => new T.MeshBasicMaterial({ color: new T.Color(r, g, b) });
   const nP = neon(1.3, 0.2, 0.75), nC = neon(0.16, 1.0, 1.3);
   for (const s of [-1, 1]) {
-    const wk = new T.Mesh(new T.BoxGeometry(8, 0.3, LEN), walkM);
-    wk.position.set(s * 15, 0.15, ZC);
-    scene.add(wk);
     const cb = new T.Mesh(new T.BoxGeometry(0.14, 0.1, LEN), s < 0 ? nP : nC);
     cb.position.set(s * 11.05, 0.34, ZC);
-    scene.add(cb);
+    scene.add(shines(cb));
   }
 
-  // Lit shopfronts at street level of the front towers.
+  // The design drew a colour and a brightness for one lit plane per tower here; the draws stay for the seed.
   const towersF = front.filter((b) => !b.tube);
-  const shops = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xffffff }), towersF.length);
-  const sCols = [[1.1, 0.7, 0.4], [0.3, 0.9, 1.1], [1.1, 0.3, 0.7], [0.7, 0.4, 1.1], [0.9, 0.9, 0.8]];
-  towersF.forEach((b, i) => {
-    q.setFromAxisAngle(new T.Vector3(0, 1, 0), (-b.s * Math.PI) / 2);
-    p.set(b.s * 18.82, 2.4, zOf(b));
-    sc.set(b.d * 0.8, 3.6, 1);
-    m.compose(p, q, sc);
-    shops.setMatrixAt(i, m);
-    const c = sCols[(rnd() * sCols.length) | 0], k = R(0.18, 0.4);
-    shops.setColorAt(i, new T.Color(c[0] * k, c[1] * k, c[2] * k));
-  });
-  scene.add(shops);
-  await slice();
+  for (let i = 0; i < towersF.length * 2; i++) rnd();
 
-  // Street lamps with light pools and volumetric cones.
+  // Street lamps with volumetric cones; their light on everything around is in street/light.ts.
   const lamps: { s: number; z: number }[] = [];
   for (let z = 400; z > -3800; z -= 38) for (const s of [-1, 1]) lamps.push({ s, z: z + (s > 0 ? 19 : 0) });
   const poleG = new T.CylinderGeometry(0.1, 0.14, 10, 6);
@@ -371,10 +286,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   const poles = new T.InstancedMesh(poleG, new T.MeshBasicMaterial({ color: 0x1a1826 }), lamps.length);
   const arms = new T.InstancedMesh(new T.BoxGeometry(2.6, 0.12, 0.12), new T.MeshBasicMaterial({ color: 0x1a1826 }), lamps.length);
   const heads = new T.InstancedMesh(new T.BoxGeometry(2.2, 0.16, 0.45), new T.MeshBasicMaterial({ color: 0xffffff }), lamps.length);
-  const poolT = radialTex(128, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,0)']]);
-  const pools = new T.InstancedMesh(new T.PlaneGeometry(13, 13), new T.MeshBasicMaterial({ map: poolT, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), lamps.length);
   const lc = [[2.2, 0.4, 1.3], [0.35, 1.9, 2.3], [2.0, 1.4, 0.8]];
-  const flat = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2);
   const lampZ = (l: { s: number; z: number }) => l.z + (isLamp(l.s, l.z) ? 0 : 20000);
   lamps.forEach((l, i) => {
     const z = lampZ(l);
@@ -384,13 +296,11 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     arms.setMatrixAt(i, m);
     m.compose(p.set(l.s * 10.9, 9.85, z), q, one);
     heads.setMatrixAt(i, m);
-    m.compose(p.set(l.s * 8.2, 0.09, z), flat, one);
-    pools.setMatrixAt(i, m);
     const c = lc[i % 3];
     heads.setColorAt(i, new T.Color(c[0], c[1], c[2]));
-    pools.setColorAt(i, new T.Color(c[0] * 0.16, c[1] * 0.16, c[2] * 0.16));
   });
-  [poles, arms, heads, pools].forEach((o) => scene.add(o));
+  [poles, arms, heads].forEach((o) => scene.add(o));
+  [poles, heads].forEach((o) => shines(o));
   const coneG = new T.ConeGeometry(3.4, 9.6, 20, 1, true);
   coneG.translate(0, -4.8, 0);
   const coneM = new T.ShaderMaterial({
@@ -415,37 +325,23 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   scene.add(cones);
   await slice();
 
-  // Tangled power lines between the lamp poles, and lantern strings across the street.
+  // Wires and lantern strings across the street; the power lines along it are in street/wires.ts.
   const wp: number[] = [];
-  const nearGate = (z0: number, z1: number) =>
-    CPS.some((c) => {
-      const lo = c.z - (c.id === 'stack' ? 210 : 45), hi = c.z + (c.id === 'stack' ? 70 : 45);
-      return Math.max(z0, z1) > lo && Math.min(z0, z1) < hi;
-    });
   const cat = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, sag: number, n = 16) => {
     const fp = (t: number) => [ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t), az + (bz - az) * t];
     for (let i = 0; i < n; i++) wp.push(...fp(i / n), ...fp((i + 1) / n));
   };
-  for (const sd of [-1, 1]) {
-    const ls = lamps.filter((l) => l.s === sd);
-    for (let i = 0; i < ls.length - 1; i++) {
-      const a = ls[i], b = ls[i + 1];
-      if (nearGate(a.z, b.z)) continue;
-      [[9.4, 0.9], [8.8, 1.1], [8.2, 1.3]].forEach((w) => cat(sd * 12.6, w[0], a.z, sd * 12.6, w[0], b.z, w[1]));
-      if (i % 3 === 0) cat(sd * 12.6, 8.8, a.z, sd * 18.9, 10.5, a.z, 0.5, 10);
-    }
-  }
   lamps.forEach((l, i) => {
     if (l.s < 0 && i % 8 === 0 && !nearGate(l.z, l.z + 19)) [9.4, 8.6].forEach((y) => cat(-12.6, y, l.z, 12.6, y, l.z + 19, 1.4, 24));
   });
-  const lan: V3[] = [], flg: V3[] = [];
+  const strung: Copy[] = [], hung: Copy[] = [], flg: V3[] = [];
   for (let z = 60; z > -2700; z -= 64) {
     if (nearGate(z, z)) continue;
     const y0 = 14, sag = 1.6;
     cat(-12.6, y0, z, 12.6, y0, z, sag, 24);
     for (let i = 1; i < 10; i++) {
       const t = i / 10;
-      lan.push([-12.6 + 25.2 * t, y0 - sag * 4 * t * (1 - t) - 0.8, z]);
+      strung.push({ at: [-12.6 + 25.2 * t, y0 - sag * 4 * t * (1 - t) - 0.8, z] });
     }
     // Vietnamese flags hang between the lanterns.
     for (let i = 1; i < 9; i++) {
@@ -454,21 +350,13 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     }
   }
   tubes.forEach((b) => {
-    if (rnd() < 0.24) lan.push([b.s * 18.3, 4.4 + 3.4 * Math.floor(rnd() * Math.max(1, b.h / 3.4 - 2)), zOf(b) + R(-1, 1)]);
+    if (rnd() < 0.24) hung.push({ at: [b.s * 18.2, 2.54 + 3.45 * Math.floor(rnd() * Math.max(1, b.h / 3.4 - 2)), zOf(b) + R(-1, 1)], turn: (-b.s * Math.PI) / 2, size: [0.7, 0.7, 0.7] });
   });
   const wg = new T.BufferGeometry();
   wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3));
   scene.add(new T.LineSegments(wg, new T.LineBasicMaterial({ color: 0x241a30, transparent: true, opacity: 0.85 })));
-  const lg = new T.LatheGeometry([[0, -0.52], [0.2, -0.47], [0.38, -0.28], [0.45, 0], [0.38, 0.28], [0.2, 0.47], [0, 0.52]].map((a) => new T.Vector2(a[0], a[1])), 8);
-  const lanM = new T.InstancedMesh(lg, new T.MeshBasicMaterial({ color: 0xffffff }), lan.length);
-  const lcs = [[1.5, 1.05, 0.25], [1.5, 0.2, 0.15], [1.4, 0.3, 0.75], [0.8, 0.3, 1.4], [0.25, 0.7, 1.5], [0.3, 1.3, 0.5], [1.5, 0.65, 0.2]];
-  lan.forEach((a, i) => {
-    m.compose(p.set(a[0], a[1], a[2]), q.identity(), one);
-    lanM.setMatrixAt(i, m);
-    const c = lcs[(rnd() * lcs.length) | 0];
-    lanM.setColorAt(i, new T.Color(c[0], c[1], c[2]));
-  });
-  scene.add(lanM);
+  const lcs: RGB[] = [[1.5, 1.05, 0.25], [1.5, 0.2, 0.15], [1.4, 0.3, 0.75], [0.8, 0.3, 1.4], [0.25, 0.7, 1.5], [0.3, 1.3, 0.5], [1.5, 0.65, 0.2]];
+  [...strung, ...hung].forEach((l) => (l.c = lcs[(rnd() * lcs.length) | 0]));
   // Red flag, yellow star; the cloth waves more towards its free (lower) edge.
   const fTex = canvasTex(300, 200, (fx) => {
     fx.fillStyle = '#DA251D';
@@ -504,40 +392,21 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   scene.add(flags);
   await slice();
 
-  // Neon signage, batched into one InstancedMesh per sign material.
+  // Neon signage; what a shop has on its sign is also what it sells (street/rooms.ts).
   const VH = [['PHỞ 24H', '#FF2D95'], ['BÁNH MÌ', '#ffc53d'], ['CÀ PHÊ SỮA ĐÁ', '#00E5FF'], ['BIA HƠI', '#ffc53d'], ['KARAOKE', '#b26bff'], ['NHÀ NGHỈ', '#FF2D95'], ['CƠM TẤM', '#27e08a'], ['HỦ TIẾU', '#ff4d4d'], ['TRÀ SỮA', '#FF2D95'], ['BÚN BÒ HUẾ', '#ff4d4d'], ['TIỆM VÀNG', '#ffc53d'], ['KHÁCH SẠN', '#00E5FF'], ['ĐIỆN THOẠI', '#00E5FF'], ['SỬA XE', '#27e08a'], ['ỐC ĐÊM', '#b26bff'], ['LẨU DÊ', '#ff4d4d'], ['REACT.JS', '#00E5FF'], ['NEXT.JS', '#ECECF4'], ['STRIPE', '#b26bff'], ['TOPY.DEV', '#FF2D95']];
   const VV = [['PHỞ', '#ff4d4d'], ['CÀPHÊ', '#00E5FF'], ['KARAOKE', '#FF2D95'], ['BIA', '#ffc53d'], ['HOTEL', '#00E5FF'], ['SÀIGÒN', '#FF2D95'], ['TOPY', '#FF2D95'], ['24H', '#27e08a'], ['BÁNHMÌ', '#ffc53d'], ['NODE', '#27e08a'], ['MASSAGE', '#b26bff'], ['VÀNG', '#ffc53d']];
-  const mats = new Map<string, T.MeshBasicMaterial>();
-  const signMat = (txt: string, col: string, vert: boolean) => {
-    const k = txt + col + vert;
-    let mt = mats.get(k);
-    if (!mt) {
-      mt = new T.MeshBasicMaterial({ map: signTex(texCache, fonts, txt, col, vert), transparent: true, side: T.DoubleSide, depthWrite: false });
-      mats.set(k, mt);
-      // The design rolled a flicker chance per sign here (its flicker was a no-op); keep the draw for the seed.
-      rnd();
-    }
-    return mt;
+  const signs = new Signs();
+  // The design rolled a flicker chance per kind of sign here (its flicker was a no-op); keep the draw for the seed.
+  const addSign = (...a: Parameters<Signs['add']>) => {
+    if (signs.add(...a)) rnd();
   };
-  const pl = new T.PlaneGeometry(1, 1);
-  const buckets = new Map<T.Material, number[][]>(), Y = new T.Vector3(0, 1, 0);
-  const addSign = (txt: string, col: string, vert: boolean, w: number, h: number, x: number, y: number, z: number, ry: number) => {
-    const mt = signMat(txt, col, vert);
-    const l = buckets.get(mt) ?? [];
-    l.push([w, h, x, y, z, ry]);
-    buckets.set(mt, l);
+  /** The same on a house front, from where it also lights the street. */
+  const shopSign = (sd: number, bright: number, wide: number, ...a: Parameters<Signs['add']>) => {
+    addSign(...a);
+    const c = lightOf(a[1]);
+    glow.add('sign', sd, a[7], wide, [c[0] * bright, c[1] * bright, c[2] * bright]);
   };
-  const flushSigns = () =>
-    buckets.forEach((l, mt) => {
-      const im = new T.InstancedMesh(pl, mt, l.length);
-      l.forEach((a, i) => {
-        q.setFromAxisAngle(Y, a[5]);
-        m.compose(p.set(a[2], a[3], a[4]), q, sc.set(a[0], a[1], 1));
-        im.setMatrixAt(i, m);
-      });
-      im.frustumCulled = false;
-      scene.add(im);
-    });
+  const sold = new Map<Blk, string>();
   const pick = <X,>(a: X[]) => a[(rnd() * a.length) | 0];
   for (const b of front) {
     await slice();
@@ -546,11 +415,12 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     if (b.tube) {
       if (rnd() < 0.82) {
         const w = b.d * 0.94, sg = pick(VH);
-        addSign(sg[0], sg[1], false, w, w / 4, b.s * 18.78, 3.5 + w / 8, z, face);
+        sold.set(b, sg[0]);
+        shopSign(b.s, 1, w, sg[0], sg[1], false, w, w / 4, b.s * 18.78, 3.5 + w / 8, z, face);
       }
       if (rnd() < 0.3 && b.h > 16) {
         const w = R(1.5, 2.3), sg = pick(VV);
-        addSign(sg[0], sg[1], true, w, w * 4, b.s * (18.5 - w / 2), 5.5 + w * 2 + rnd() * Math.max(0, b.h - w * 4 - 7), z, 0);
+        shopSign(b.s, 0.6, 3, sg[0], sg[1], true, w, w * 4, b.s * (18.5 - w / 2), 5.5 + w * 2 + rnd() * Math.max(0, b.h - w * 4 - 7), z, 0);
       }
     } else {
       if (rnd() < 0.6) {
@@ -560,13 +430,29 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
       }
       if (rnd() < 0.5) {
         const w = R(8, 14), sg = pick(VH);
-        addSign(sg[0], sg[1], false, w, w / 4, b.s * 18.8, R(6, 10), z, face);
+        shopSign(b.s, 0.7, w, sg[0], sg[1], false, w, w / 4, b.s * 18.8, R(6, 10), z, face);
       }
     }
   }
   ([['CHÀO MỪNG ĐẾN SÀI GÒN 2077', '#00E5FF', -470], ['CHỢ ĐÊM · NIGHT MARKET', '#FF2D95', -990], ['SHIP IT OR DIE', '#ffc53d', -1490], ['KHÔNG BUG · NO BUGS PAST HERE', '#27e08a', -1990], ['CÀ PHÊ SỮA ĐÁ DISTRICT', '#b26bff', -2480]] as [string, string, number][]).forEach((a) =>
     addSign(a[0], a[1], false, 20, 5, 0, 19, a[2], 0),
   );
+
+  // Every house gets a trade, some have closed for the night. The foot of a tower is a row of shops too.
+  const deal = mkRng(22), some = (a: (RoomKind | null)[]) => a[(deal() * a.length) | 0];
+  const houses: House[] = tubes.map((b, i) => {
+    const sign = sold.get(b), sells = sign ? (deal() < 0.12 ? null : (SELLS[sign] ?? 'food')) : some([null, null, 'grocery', 'clothes', 'food', 'cafe', 'garage']);
+    return { ...b, z: zOf(b), c: paint[i], sells, sign: !!sign };
+  });
+  for (const b of towersF)
+    for (let n = Math.round(b.d / 6.2), i = 0; i < n; i++) houses.push({ s: b.s, z: zOf(b) + ((i + 0.5) / n - 0.5) * b.d, w: 1, d: b.d / n, h: 5.4, c: [0.6, 0.6, 0.7], sells: some(['tech', 'clothes', 'cafe', 'grocery', 'gold', 'food', 'lounge']), sign: false, bay: true });
+  const street = await buildHouses(scene, uni, fonts, glow, houses, slice);
+  const crowd = await buildCrowd(scene, uni, street.thing, glow, houses, slice);
+  const lanterns = [new Row(lantern(false), street.thing, strung, 900), new Row(lantern(true), street.thing, hung)];
+  lanterns.forEach((w) => scene.add(shines(w.mesh)));
+  const wires = buildWires(scene, uni, street.thing, lamps.filter((l) => isLamp(l.s, l.z)));
+  await slice();
+  await buildScreens(scene, uni, fonts, glow, front.map((b) => ({ ...b, z: zOf(b) })), slice);
 
   // The WHOAMI billboard over the start of the avenue.
   const hero = canvasTex(1024, 512, (g) => {
@@ -611,6 +497,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
 
   const gates = await buildGates(scene, fonts, slice);
   const dragon = await buildDragon(scene, uni, slice);
+  [dragon.g, dragon.pearl].forEach((o) => shines(o));
 
   // The sky traffic climbs over the label of every gate; at the dragon bridge over the living dragon's rounds.
   const clearZ = CPS.map((cp, i) => (cp.id === 'stack' ? { z0: cp.z + 80, z1: cp.z - 216, y: 68 } : { z0: cp.z + 42, z1: cp.z - 23, y: gates.gates[i].hy + 5 }));
@@ -648,7 +535,8 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     const s = i % 2 ? 1 : -1;
     addSign(a[0], a[1], false, 12, 3, s * 14.5, 11, wz - 70 - i * 75, 0);
   });
-  flushSigns();
+  signs.build(scene, uni, fonts);
+  glow.finish();
   await slice();
 
   // Sky traffic: 36 low cars over the avenue, the rest in lanes above the city.
@@ -669,7 +557,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   spBody.frustumCulled = false;
   spLight.frustumCulled = false;
   scene.add(spBody);
-  scene.add(spLight);
+  scene.add(shines(spLight));
   await slice();
 
   // Rain streaks that wrap around the camera.
@@ -722,9 +610,15 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
     }),
   );
   streaks.frustumCulled = false;
+  streaks.visible = false;
   scene.add(streaks);
   await slice();
   const track = await buildTrack(scene, dragon.uni, fonts, slice);
 
-  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track };
+  const rows = [...street.rows, ...crowd.rows, ...lanterns, ...wires];
+  const fill: World['fill'] = async (p, maxAniso, upload) => {
+    await upload(street.invite(p.guests));
+    rows.push(...(await crowd.fill(p, maxAniso, upload)));
+  };
+  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track, rows, traffic: crowd.traffic, fill, mirrors, glow };
 }

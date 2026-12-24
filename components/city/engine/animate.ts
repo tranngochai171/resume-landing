@@ -4,6 +4,7 @@ import { placeCraft } from './craft';
 import { animAirships } from './airships';
 import { animDragon, sendDragon } from './dragon';
 import { animTrack } from './track';
+import { shines } from './street/mirrors';
 import type { Fire } from './world';
 
 /** Throws `n` sparks of the shared fire pool from `p` with velocity `v`, each a bit off by up to `spread`. */
@@ -26,6 +27,9 @@ type T3 = [number, number, number];
 export function animateWorld(e: Engine, dt: number, t: number) {
   const c = e.cam, W = e.w, ride = e.S.phase === 'ride';
   W.sky.position.copy(c.position);
+  for (const r of W.rows) r.move(c.position.z, W.mirrors.on ? 120 : 20);
+  // A race brings its own traffic.
+  W.traffic.move(dt, c.position.z, !e.race);
   animAirships(e.airships, t);
   animShards(e.shards, dt, t);
   if (e.post) {
@@ -74,7 +78,9 @@ export function animateWorld(e: Engine, dt: number, t: number) {
 
   W.gates.forEach((g, i) => {
     // Further away the fog swallows it.
-    g.g.visible = Math.abs(cz - g.g.position.z) < 1200;
+    const ahead = cz - g.g.position.z, near = ahead < 260 && ahead > -240;
+    g.g.visible = Math.abs(ahead) < 1200;
+    if (near !== g.near) shines(g.g, false, (g.near = near));
     g.holo.material.opacity = 0.85 + 0.08 * Math.sin(t * 1.2 + i);
     g.holo.position.y = g.hy + Math.sin(t * 1.2 + i) * 0.35;
     g.scan.material.opacity = 0.3 + 0.12 * Math.sin(t * 1.2 + i);

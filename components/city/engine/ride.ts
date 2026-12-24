@@ -103,7 +103,7 @@ export function ride(e: Engine, dt: number, t: number) {
   }
   ck.rotation.set(-e.look, 0, -b.st * 0.05);
   const was = e.boostOn;
-  if (ck.visible) e.boostOn = animCockpit(e.ck, dt, b.v, boost && thr > 0 && !fly);
+  if (ck.visible) e.boostOn = animCockpit(e.ck, dt, b.v, b.st, boost && thr > 0 && !fly, e.w.glow, b.z);
   if (e.boostOn && !was) e.audio.sfx('boost');
   e.dashAcc += dt;
   if (e.dashAcc > 0.1) {
