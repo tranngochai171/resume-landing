@@ -74,11 +74,21 @@ async function startRide(page: Page, mobile: boolean) {
   await expect(page.getByRole('link', { name: 'CLASSIC', exact: true })).toBeVisible();
 }
 
+/** Hides or shows the tab, as far as the page can tell. The city draws nothing while it is hidden. */
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
 /** At an autopilot stop with the file open nothing covers anything else, whatever the shape of the window. */
 async function checkStop(page: Page, mobile: boolean) {
   const stop = page.locator('.city-hold'), was = page.viewportSize()!;
   await expect(stop).toBeVisible({ timeout: 120_000 });
   await stop.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  // The layout does not need the 3D picture, which takes SwiftShader up to a second per frame.
+  await setHidden(page, true);
   const parts = ['.city-panel', '.city-hold button', ...(mobile ? ['.city-mtoggles', '.city-mrail'] : ['.city-top-left', '.city-toggles', '.city-rail', '.city-speedo'])];
   for (const [width, height] of mobile ? [[360, 640], [412, 839]] : [[760, 500], [800, 450], [960, 1040], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
@@ -98,6 +108,7 @@ async function checkStop(page: Page, mobile: boolean) {
   });
   expect(Math.abs(aside)).toBeLessThan(1);
   await page.setViewportSize(was);
+  await setHidden(page, false);
 }
 
 test.describe('Neon City (3D)', () => {
@@ -116,6 +127,7 @@ test.describe('Neon City (3D)', () => {
 
   test('every gate opens its file, and files close and reopen', async ({ page }, testInfo) => {
     const mobile = testInfo.project.name === 'mobile';
+    if (!mobile) await page.setViewportSize({ width: 800, height: 450 }); // affordable on SwiftShader, see the race below
     await startRide(page, mobile);
     if (!mobile) await page.keyboard.press('c'); // autopilot drives to each gate
     const panel = page.locator('[data-panel]');
@@ -147,6 +159,8 @@ test.describe('Neon City (3D)', () => {
     const errors = trackErrors(page);
     const mobile = testInfo.project.name === 'mobile';
     // A whole race is about 700 frames; a small window keeps that affordable on SwiftShader.
+    // Next to a second SwiftShader browser they still take three to four minutes.
+    test.setTimeout(420_000);
     if (!mobile) await page.setViewportSize({ width: 800, height: 450 });
     await page.goto(CITY);
     await page.getByRole('button', { name: /SKIP/ }).click({ timeout: 60_000 });
@@ -169,7 +183,7 @@ test.describe('Neon City (3D)', () => {
     else await page.keyboard.up('Shift');
 
     const card = page.getByRole('region', { name: 'Race result' });
-    await expect(card).toBeVisible({ timeout: 150_000 });
+    await expect(card).toBeVisible({ timeout: 300_000 });
     await expect(card).toContainText(/YOU WIN|THE DRAGON WINS/);
     await expect(card).toContainText('NEW BEST');
     await expect(panel).toBeHidden(); // no sector file pops up over a race
@@ -322,19 +336,13 @@ test.describe('Neon City start-up', () => {
         caf(id);
       };
     });
-    const setHidden = (hidden: boolean) =>
-      page.evaluate((h) => {
-        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
-        document.dispatchEvent(new Event('visibilitychange'));
-      }, hidden);
     await page.goto(CITY);
     await expect(page.locator('.city canvas')).toBeAttached({ timeout: 60_000 });
     const vp = page.viewportSize()!;
     const size = { width: vp.width - 40, height: vp.height - 40 };
     await page.setViewportSize(size); // resize while the city is being built
-    await setHidden(true); // tab away and back while it is being built
-    await setHidden(false);
+    await setHidden(page, true); // tab away and back while it is being built
+    await setHidden(page, false);
     await page.waitForTimeout(1000);
     await expect(page.locator('.city-boot')).toBeVisible(); // still starting: nothing went live early
     await page.evaluate(() => ((window as unknown as { __holdCompile: boolean }).__holdCompile = false));
