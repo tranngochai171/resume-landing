@@ -83,7 +83,6 @@ export function animateWorld(e: Engine, dt: number, t: number) {
     if (near !== g.near) shines(g.g, false, (g.near = near));
     g.holo.material.opacity = 0.85 + 0.08 * Math.sin(t * 1.2 + i);
     g.holo.position.y = g.hy + Math.sin(t * 1.2 + i) * 0.35;
-    g.scan.material.opacity = 0.3 + 0.12 * Math.sin(t * 1.2 + i);
   });
 
   // The dragon breathes fire for 3.2s whenever it faces a camera within range (7s cooldown). In a race it spits fireballs instead.
