@@ -366,7 +366,8 @@ html:has(.os) {
 .os-form-status { font-family: var(--mono); font-size: 12px; letter-spacing: .03em; margin-top: -2px; }
 .os-form-status.ok { color: var(--green); }
 .os-form-status.err { color: var(--pink); }
-.os-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.os-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 639px) { .os-links { grid-template-columns: minmax(0, 1fr); } }
 .os-link { text-align: left; text-decoration: none; cursor: pointer; border-radius: 3px; padding: 14px; font-family: var(--mono); background: rgba(255, 255, 255, .02); border: 1px solid rgba(255, 255, 255, .14); transition: border-color .2s, background .2s; }
 .os-link.cyan { background: rgba(0, 229, 255, .05); border-color: rgba(0, 229, 255, .3); color: var(--tag); }
 .os-link.cyan:hover { background: rgba(0, 229, 255, .12); }
