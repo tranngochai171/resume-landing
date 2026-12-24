@@ -23,7 +23,7 @@ const DAEMON_LEN = 4;
 const TIME = 50; // seconds — the "trace"
 
 const PINK = '#FF2D95', CYAN = '#00E5FF', GREEN = '#27e08a', VOID = '#05050c';
-const FG = '#c7c7da', MUTED = '#9a9ab4', DIM = '#7c7c98', FAINT = '#7a7a96';
+const FG = '#c7c7da', MUTED = '#9a9ab4', DIM = 'var(--dim)', FAINT = 'var(--faint)';
 const MONO = 'var(--mono)';
 const DISPLAY = 'var(--display)';
 
@@ -51,7 +51,7 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
   const [active, setActive] = useState(false);
   const [started, setStarted] = useState(false);
   const [result, setResult] = useState<'won' | 'lost' | null>(null);
-  const [status, setStatus] = useState('AWAITING BREACH — press INITIATE');
+  const [status, setStatus] = useState('AWAITING BREACH: press INITIATE');
   const [count, setCount] = useState(0);
 
   const barRef = useRef<HTMLDivElement>(null);
@@ -154,16 +154,16 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
   const { axis, lockIndex } = lockFor(picks);
   const axisLabel = active ? `// ${axis === 'row' ? 'ROW ' + (lockIndex + 1) : 'COL ' + (lockIndex + 1)} LOCKED` : '// AWAITING';
 
-  const label = (color: string): React.CSSProperties => ({ fontFamily: MONO, fontSize: 10.5, letterSpacing: '.18em', color });
+  const label = (color: string): React.CSSProperties => ({ fontFamily: MONO, fontSize: 11.5, letterSpacing: '.14em', color });
   const btnBase: React.CSSProperties = { cursor: 'pointer', fontFamily: MONO, fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', padding: '12px 18px', borderRadius: 2 };
 
   return (
     <section id="breach" className="os-section">
       <div className="os-wrap">
-        <div className="os-eyebrow" data-reveal>[ 06 // BREACH ]</div>
+        <div className="os-eyebrow" data-reveal>[ 07 // BREACH ]</div>
         <h2 className="os-h2" data-reveal data-scramble data-text="BREACH PROTOCOL">BREACH PROTOCOL</h2>
         <p className="os-p" data-reveal style={{ maxWidth: 660, marginBottom: 26 }}>
-          Bored of scrolling? Breach the node. Pick a code — your next pick locks to its <span className="c">column</span>, then its <span className="p">row</span>. Line the daemon up in your buffer before the trace catches you.{' '}
+          Bored of scrolling? Breach the node. Pick a code, and your next pick locks to its <span className="c">column</span>, then its <span className="p">row</span>. Line the daemon up in your buffer before the trace catches you.{' '}
           <span style={{ color: DIM, fontFamily: MONO, fontSize: 13 }}>(or type </span>
           <span style={{ color: PINK, fontFamily: MONO, fontSize: 13 }}>breach</span>
           <span style={{ color: DIM, fontFamily: MONO, fontSize: 13 }}> in the terminal)</span>
@@ -171,12 +171,12 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
 
         <div data-reveal style={{ position: 'relative', border: '1px solid rgba(0,229,255,.28)', borderRadius: 6, overflow: 'hidden', background: '#07070f', boxShadow: '0 0 50px rgba(0,229,255,.07)' }}>
           {/* console head */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 14px', borderBottom: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.02)', fontFamily: MONO, fontSize: 10.5, letterSpacing: '.14em', color: DIM }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 14px', borderBottom: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.02)', fontFamily: MONO, fontSize: 11.5, letterSpacing: '.12em', color: DIM }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: PINK }} />
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#f2c14e' }} />
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: GREEN }} />
-              <span style={{ marginLeft: 6 }}>breach//ICE — secure node</span>
+              <span style={{ marginLeft: 6 }}>breach//ICE: secure node</span>
             </span>
             <span style={{ color: PINK }}>⚠ INTRUSION COUNTERMEASURES</span>
           </div>
@@ -236,11 +236,11 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
 
               <div>
                 <div style={label(DIM)}>BUFFER</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                <div className="os-breach-buffer" style={{ display: 'grid', gridTemplateColumns: `repeat(${BUFFER},minmax(0,38px))`, gap: 6, marginTop: 10 }}>
                   {Array.from({ length: BUFFER }, (_, i) => {
                     const v = buffer[i];
                     return (
-                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 32, height: 30, padding: '0 7px', borderRadius: 3, fontFamily: MONO, fontSize: 12, border: `1px solid ${v ? 'rgba(0,229,255,.4)' : 'rgba(255,255,255,.1)'}`, background: v ? 'rgba(0,229,255,.08)' : 'transparent', color: v ? CYAN : '#3a3a52' }}>{v || '·'}</span>
+                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 30, borderRadius: 3, fontFamily: MONO, fontSize: 12, border: `1px solid ${v ? 'rgba(0,229,255,.4)' : 'rgba(255,255,255,.1)'}`, background: v ? 'rgba(0,229,255,.08)' : 'transparent', color: v ? CYAN : '#3a3a52' }}>{v || '·'}</span>
                     );
                   })}
                 </div>
@@ -264,7 +264,7 @@ export const BreachSection = forwardRef<BreachHandle, { sfx: (t: string) => void
                 <button type="button" onClick={start} style={{ ...btnBase, color: MUTED, background: 'none', border: '1px solid rgba(255,255,255,.18)' }}>New Matrix ⟳</button>
               </div>
 
-              <div style={{ fontFamily: MONO, fontSize: 10, letterSpacing: '.16em', color: FAINT }}>BREACHES LOGGED: <span style={{ color: GREEN }}>{count}</span></div>
+              <div style={{ fontFamily: MONO, fontSize: 11, letterSpacing: '.12em', color: FAINT }}>BREACHES LOGGED: <span style={{ color: GREEN }}>{count}</span></div>
             </div>
           </div>
 

@@ -29,7 +29,8 @@ const hex = () => {
 
 type LogEntry = { kind: 'ok'; head: string } | { kind: 'hex'; text: string };
 
-export const BootLoader = forwardRef<BootHandle>(function BootLoader(_props, ref) {
+/** `onDone` runs when the page is free to use: after the sequence, a skip, or straight away with reduced motion. */
+export const BootLoader = forwardRef<BootHandle, { onDone: () => void }>(function BootLoader({ onDone }, ref) {
   // Start visible so the boot overlay is in the prerendered HTML and covers the
   // page from the very first paint — otherwise the hero flashes before JS mounts it.
   const [visible, setVisible] = useState(true);
@@ -62,6 +63,7 @@ export const BootLoader = forwardRef<BootHandle>(function BootLoader(_props, ref
     document.body.style.overflow = '';
     bootedThisLoad = true;
     setVisible(false);
+    onDone();
   };
 
   const run = () => {
@@ -78,13 +80,10 @@ export const BootLoader = forwardRef<BootHandle>(function BootLoader(_props, ref
     // streaming boot log
     let li = 0;
     const streamStep = () => {
-      setLog((prev) => {
-        const next: LogEntry[] = li < LOG_LINES.length
-          ? [...prev, { kind: 'ok', head: LOG_LINES[li] }]
-          : [...prev, { kind: 'hex', text: hex() }];
-        return next.slice(-24);
-      });
+      // Picked here, not inside setLog: React may run that later, when li has already moved on.
+      const entry: LogEntry = li < LOG_LINES.length ? { kind: 'ok', head: LOG_LINES[li] } : { kind: 'hex', text: hex() };
       li++;
+      setLog((prev) => [...prev, entry].slice(-24));
       after(streamStep, 85 + Math.random() * 75);
     };
     streamStep();
@@ -144,12 +143,22 @@ export const BootLoader = forwardRef<BootHandle>(function BootLoader(_props, ref
       bootedThisLoad = true;
       document.body.style.overflow = '';
       setVisible(false);
+      onDone();
       return;
     }
     run();
     return clearAll;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // SKIP ⏎: the key works from anywhere. A held-down key (Enter on Reboot) must not skip the replay.
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.repeat) skip(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
   if (!visible) return null;
 
