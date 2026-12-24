@@ -8,14 +8,10 @@ export type Gate = { g: T.Group; holo: T.Mesh<T.PlaneGeometry, T.MeshBasicMateri
 export type ClockHands = { h: T.Object3D; m: T.Object3D };
 /** Gate materials that take the downloaded wood / disturb textures (assets.ts). */
 export type GateMats = Record<'ochreL' | 'woodM', T.MeshStandardMaterial>;
-export type DragonUni = { uTime: { value: number }; fogColor: { value: T.Color }; fogDensity: { value: number }; uFire: { value: number }; uHZ: { value: number } };
 
 export type GateBits = {
   gates: Gate[];
   gateMats: GateMats;
-  dragonUni: DragonUni;
-  /** World position of the dragon's mouth, where its fire comes from. */
-  dragonHead: T.Vector3;
   clocks: ClockHands[];
 };
 
@@ -31,12 +27,10 @@ type Col = [number, number, number, number, number?];
 
 /**
  * The five sector gates, each a Vietnamese landmark: Ngọ Môn (Huế), Chùa Cầu (Hội An),
- * Khuê Văn Các (Hà Nội), Cầu Rồng with its fire-breathing dragon (Đà Nẵng), Chợ Bến Thành (Sài Gòn).
+ * Khuê Văn Các (Hà Nội), Cầu Rồng (Đà Nẵng) where the dragon lives (dragon.ts), Chợ Bến Thành (Sài Gòn).
  */
 export async function buildGates(scene: T.Scene, { rnd, addSign, fonts, uni }: Ctx, slice: Slice): Promise<GateBits> {
   const gates: Gate[] = [];
-  let dragonUni: DragonUni | null = null;
-  let dragonHead = new T.Vector3();
   let clocks: ClockHands[] = [];
   const DS = T.DoubleSide;
   const darkM = new T.MeshStandardMaterial({ color: 0x120e1a, roughness: 0.8 });
@@ -644,9 +638,32 @@ export async function buildGates(scene: T.Scene, { rnd, addSign, fonts, uni }: C
       flush(redLac);
       hy = 36;
     } else if (cp.id === 'stack') {
-      const d = await buildDragon(g, cp.z, uni, { V, YV, DS }, slice);
-      dragonUni = d.uni;
-      dragonHead = d.head;
+      // Cầu Rồng: golden steel ribs roll along both kerbs in three waves, and an arch the dragon flies through.
+      const steel = new T.MeshStandardMaterial({ color: 0xe2a838, emissive: 0x54320a, roughness: 0.4, metalness: 0.2 });
+      const Z0 = 44, LEN = 232, NF = 46, wave = (z: number) => 10 - 9.3 * Math.cos(((Z0 - z) / LEN) * Math.PI * 6);
+      const zs = Array.from({ length: NF + 1 }, (_, i) => Z0 - (i / NF) * LEN), frames: P3[] = [], beads: P3[] = [], cables: number[] = [];
+      for (const sx of [-1, 1]) {
+        for (const [ox, oy] of [[13.6, -0.45], [15.2, -0.45], [14.4, 0.9]]) g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(zs.map((z) => V(sx * ox, wave(z) + oy, z))), 140, 0.34, 8), steel));
+        for (const z of zs) {
+          frames.push([sx * 14.4, wave(z), z]);
+          if (wave(z) > 2) beads.push([sx * 13.5, wave(z) + 0.75, z]);
+          cables.push(sx * 13.6, 1.3, z, sx * 13.6, Math.max(1.3, wave(z) - 0.45), z);
+        }
+        box(2.9, 1.4, LEN + 1, sx * 14.4, 0.7, Z0 - LEN / 2, darkM);
+        box(0.14, 0.14, LEN + 1, sx * 13, 1.42, Z0 - LEN / 2, goldB);
+      }
+      const tri = new T.TorusGeometry(0.92, 0.13, 5, 3);
+      tri.rotateZ(Math.PI / 2);
+      inst(tri, steel, frames);
+      const cg = new T.BufferGeometry();
+      cg.setAttribute('position', new T.Float32BufferAttribute(cables, 3));
+      g.add(new T.LineSegments(cg, LM_([1.1, 0.68, 0.2])));
+      const ring = (z: number, r: number) => Array.from({ length: 41 }, (_, i) => V(Math.cos((i / 40) * Math.PI) * (16.4 + r), Math.sin((i / 40) * Math.PI) * (28 + r), z));
+      for (const [z, r] of [[-1.1, 0], [1.1, 0], [0, 1.3]]) g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(ring(z, r)), 80, 0.36, 8), steel));
+      const ties = ring(0, 0.2);
+      inst(new T.BoxGeometry(0.2, 0.2, 2.2), steel, ties.map((p) => [p.x, p.y, 0]));
+      ties.forEach((p) => beads.push([p.x * 0.97, p.y * 0.98, 1.4]));
+      inst(new T.SphereGeometry(0.17, 8, 6), goldB, beads);
       hy = 34;
     } else {
       // Chợ Bến Thành: cream facade with the great arched entrance, the clock tower, red-tiled market halls.
@@ -803,265 +820,5 @@ export async function buildGates(scene: T.Scene, { rnd, addSign, fonts, uni }: C
     scene.add(g);
     gates.push({ g, holo, scan, hy });
   }
-  if (!dragonUni) throw new Error('dragon gate missing');
-  return { gates, gateMats, dragonUni, dragonHead, clocks };
-}
-
-/** Cầu Rồng: the golden dragon bridge, with bump-lit scales, flame fins, legs, claws and a fire-breathing maned head. */
-async function buildDragon(
-  g: T.Group,
-  gateZ: number,
-  uni: Uni,
-  { V, YV, DS }: { V: (x: number, y: number, z: number) => T.Vector3; YV: T.Vector3; DS: T.Side },
-  slice: Slice,
-) {
-  const Z0 = 40, L = 215;
-  const yF = (ph: number) => 19.5 + 8.5 * Math.sin(ph * Math.PI * 3 + 0.9) * (1 - ph * 0.3),
-    xF = (ph: number) => Math.sin(ph * Math.PI * 2.4) * 9 * Math.min(1, ph * 3);
-  const pts = [V(0, 26.4, 47.5), V(0, 25.5, 44.5)];
-  for (let k = 0; k <= 90; k++) {
-    const ph = k / 90;
-    pts.push(V(xF(ph), yF(ph), Z0 - ph * L));
-  }
-  const curve = new T.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
-  const uFire = { value: 0 }, uHZ = { value: gateZ + 44 };
-  // The body undulates more the further it is from the head (uHZ).
-  const WOB = 'uniform float uTime;uniform float uHZ;vec3 wob(vec3 w){float amp=smoothstep(0.,45.,uHZ-w.z);w.y+=sin(w.z*.045-uTime*1.1)*1.6*amp;w.x+=cos(w.z*.03-uTime*.8)*1.1*amp;return w;}';
-  const FOGF = 'float d=length(vW-cameraPosition);float fg=clamp(1.-exp(-d*d*fogDensity*fogDensity),0.,1.);';
-  const U = () => ({ uTime: uni.uTime, fogColor: uni.fogColor, fogDensity: uni.fogDensity, uFire, uHZ });
-  // Gold scales (uSc = scale count along / around the body), bump-lit from their height field, cream belly plates.
-  const DFS =
-    'uniform float uFire;uniform vec2 uSc;uniform vec3 fogColor;uniform float fogDensity;varying vec3 vW;varying vec3 vN;varying vec2 vUv;void main(){vec3 n=normalize(vN);vec2 q=vUv*uSc;q.y+=.5*mod(floor(q.x),2.);vec2 f=fract(q);vec2 fw=fwidth(q);float far=smoothstep(.3,.75,max(fw.x,fw.y));float dd=length(vec2(f.x*1.1,(f.y-.5)*1.25));float belly=smoothstep(-.2,-.55,n.y);float h=(1.-smoothstep(.5,1.,dd))*(1.-f.x*.5)*(1.-far);float edge=smoothstep(.7,.98,dd)*(1.-far);float hs=fract(sin(dot(floor(q),vec2(12.9898,78.233)))*43758.55);vec3 dp1=dFdx(vW),dp2=dFdy(vW);float h1=dFdx(h),h2=dFdy(h);vec3 r1=cross(dp2,n),r2=cross(n,dp1);float det=dot(dp1,r1);vec3 gr=sign(det)*(h1*r1+h2*r2);vec3 bn=normalize(abs(det)*n-gr*1.4*(1.-belly)+n*1e-6);float band=fract(vUv.x*uSc.x*.55);float crease=smoothstep(0.,.1,band)*smoothstep(1.,.85,band);vec3 gold=mix(vec3(1.,.7,.26),vec3(.9,.55,.18),hs*.5)*(.75+.45*h);vec3 sc=mix(gold,vec3(.3,.15,.04),edge*.9);vec3 bel=vec3(1.05,.86,.52)*mix(.32,1.,mix(crease,1.,far));vec3 base=mix(sc,bel,belly);vec3 L=normalize(vec3(.35,1.,.5));float lam=.28+.85*max(0.,dot(bn,L));vec3 vd=normalize(cameraPosition-vW);vec3 hv=normalize(L+vd);float sp=pow(max(0.,dot(bn,hv)),36.)*1.4;float rim=pow(1.-max(0.,dot(n,vd)),3.);vec3 c=base*lam+vec3(1.,.82,.45)*sp*(1.-belly*.6)+vec3(1.,.78,.4)*rim*.55+vec3(1.4,.4,.05)*uFire;' +
-    FOGF +
-    'gl_FragColor=vec4(mix(c,fogColor,fg),1.);}';
-  const DVS = WOB + 'varying vec3 vW;varying vec3 vN;varying vec2 vUv;void main(){vUv=uv;vec3 w=wob((modelMatrix*vec4(position,1.)).xyz);vW=w;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}';
-  const dragonUni = Object.assign(U(), { uSc: { value: new T.Vector2(210, 13) } });
-  const BM = new T.ShaderMaterial({ uniforms: dragonUni, vertexShader: DVS, fragmentShader: DFS });
-  const HM = new T.ShaderMaterial({ uniforms: Object.assign(U(), { uSc: { value: new T.Vector2(34, 16) } }), vertexShader: DVS, fragmentShader: DFS });
-  // Flame fins: red at the root to gold at the tip, fluttering (uv.x runs along the body, uv.y root to tip).
-  const finMat = new T.ShaderMaterial({
-    side: DS,
-    uniforms: U(),
-    vertexShader: WOB + 'varying vec3 vW;varying vec2 vF;void main(){vF=uv;vec3 w=wob((modelMatrix*vec4(position,1.)).xyz);w.y+=sin(uTime*5.+uv.x*90.)*.25*uv.y;w.x+=cos(uTime*4.+uv.x*70.)*.2*uv.y;vW=w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-    fragmentShader: 'uniform float uFire;uniform vec3 fogColor;uniform float fogDensity;varying vec3 vW;varying vec2 vF;void main(){float t=vF.y;float st=.5+.5*sin(vF.x*1400.+t*6.);vec3 c=mix(vec3(.85,.48,.13),vec3(1.6,1.28,.68),smoothstep(.1,.9,t));c*=.8+.28*st;c+=vec3(.5,.2,0.)*uFire;' + FOGF + 'gl_FragColor=vec4(mix(c,fogColor,fg),1.);}',
-  });
-  const wobMat = (r: number, g2: number, b2: number) =>
-    new T.ShaderMaterial({
-      side: DS,
-      uniforms: Object.assign(U(), { uCol: { value: new T.Color(r, g2, b2) } }),
-      vertexShader: WOB + 'varying vec3 vW;void main(){vec3 w=wob((modelMatrix*vec4(position,1.)).xyz);vW=w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-      fragmentShader: 'uniform vec3 uCol;uniform vec3 fogColor;uniform float fogDensity;uniform float uFire;varying vec3 vW;void main(){vec3 c=uCol+vec3(.5,.18,0.)*uFire;' + FOGF + 'gl_FragColor=vec4(mix(c,fogColor,fg),1.);}',
-    });
-  const spineM = wobMat(1.5, 1.12, 0.52), flameM = wobMat(1.2, 0.8, 0.3), clawM = wobMat(1.5, 1.35, 0.95);
-  const SEG = 420, RAD = 16,
-    R = (u: number) => (u < 0.05 ? 1.5 + (u / 0.05) * 0.5 : u < 0.5 ? 2.0 + 0.1 * Math.sin(u * 50) : 2.0 - Math.pow((u - 0.5) / 0.5, 1.1) * 1.7);
-  const tubeG = new T.TubeGeometry(curve, SEG, 1, RAD, false), pa = tubeG.attributes.position, ringP: T.Vector3[] = [];
-  for (let r0 = 0; r0 <= SEG; r0++) ringP.push(curve.getPointAt(r0 / SEG));
-  for (let k = 0; k < pa.count; k++) {
-    const ring = Math.floor(k / (RAD + 1)), u = ring / SEG, pp = ringP[ring], r = R(u);
-    pa.setXYZ(k, pp.x + (pa.getX(k) - pp.x) * r, pp.y + (pa.getY(k) - pp.y) * r, pp.z + (pa.getZ(k) - pp.z) * r);
-  }
-  tubeG.computeVertexNormals();
-  g.add(new T.Mesh(tubeG, BM));
-  await slice();
-  const frame = (u: number) => {
-    const P = curve.getPointAt(u), Tg = curve.getTangentAt(u), side = new T.Vector3().crossVectors(Tg, YV).normalize(), up = new T.Vector3().crossVectors(side, Tg).normalize();
-    return { P, T: Tg, side, up };
-  };
-  type Frame = ReturnType<typeof frame>;
-  const ttube = (pp: T.Vector3[], r0: number, r1: number, mat: T.Material, par?: T.Object3D) => {
-    const cv = new T.CatmullRomCurve3(pp), sg = 20, rs = 8, geo = new T.TubeGeometry(cv, sg, 1, rs, false), at = geo.attributes.position;
-    for (let k = 0; k < at.count; k++) {
-      const ring = Math.floor(k / (rs + 1)), u = ring / sg, c = cv.getPointAt(u), r = r0 + (r1 - r0) * u;
-      at.setXYZ(k, c.x + (at.getX(k) - c.x) * r, c.y + (at.getY(k) - c.y) * r, c.z + (at.getZ(k) - c.z) * r);
-    }
-    geo.computeVertexNormals();
-    const m = new T.Mesh(geo, mat);
-    (par || g).add(m);
-    return m;
-  };
-  const cone = (r: number, h: number, mat: T.Material, pos: T.Vector3, dir: T.Vector3, thin: T.Vector3 | null, par?: T.Object3D) => {
-    const geo = new T.ConeGeometry(r, h, thin ? 4 : 7);
-    geo.translate(0, h / 2, 0);
-    const m = new T.Mesh(geo, mat);
-    const y = dir.clone().normalize();
-    m.position.copy(pos);
-    if (thin) {
-      const z = thin.clone().addScaledVector(y, -thin.dot(y)).normalize(), x = new T.Vector3().crossVectors(y, z);
-      m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
-      m.scale.z = 0.28;
-    } else m.quaternion.setFromUnitVectors(YV, y);
-    (par || g).add(m);
-    return m;
-  };
-  // A fin strip along the body from u0 to u1: root edge on the body (baseF), tip edge from tipF.
-  const ribbon = (u0: number, u1: number, N: number, baseF: (u: number, fr: Frame) => T.Vector3, tipF: (u: number, fr: Frame, b: T.Vector3) => T.Vector3) => {
-    const pos: number[] = [], uvs: number[] = [], idx: number[] = [];
-    for (let i = 0; i <= N; i++) {
-      const u = u0 + ((u1 - u0) * i) / N, fr = frame(u), b = baseF(u, fr), t2 = tipF(u, fr, b);
-      pos.push(b.x, b.y, b.z, t2.x, t2.y, t2.z);
-      uvs.push(u, 0, u, 1);
-      if (i < N) {
-        const a = i * 2;
-        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(idx);
-    const m = new T.Mesh(geo, finMat);
-    m.frustumCulled = false;
-    g.add(m);
-  };
-  // Saw-tooth fin profile: n teeth per unit of u.
-  const tooth = (u: number, n: number) => 0.2 + 0.8 * Math.pow(1 - ((u * n) % 1), 2.4), finH = (u: number) => 2.8 - u * 1.9;
-  ribbon(0.03, 0.985, 1500, (u, fr) => fr.P.clone().addScaledVector(fr.up, R(u) * 0.82), (u, fr, b) => {
-    const h = finH(u) * tooth(u, 105);
-    return b.clone().addScaledVector(fr.up, h).addScaledVector(fr.T, h * 0.75);
-  });
-  await slice();
-  for (let i = 0; i < 48; i++) {
-    const u = 0.035 + (i / 48) * 0.93, fr = frame(u);
-    cone(0.6 - u * 0.35, 1.9 - u * 1.2, spineM, fr.P.clone().addScaledVector(fr.up, R(u) * 0.8), fr.up.clone().multiplyScalar(0.8).addScaledVector(fr.T, 0.6), fr.side);
-  }
-  for (let i = 0; i < 16; i++) {
-    const u = 0.004 + ((i % 8) / 8) * 0.05, fr = frame(u), sd = i < 8 ? -1 : 1, ang = (i % 8) / 8;
-    const out = fr.side.clone().multiplyScalar(sd * Math.cos(ang * 1.2)).addScaledVector(fr.up, Math.sin(ang * 1.2 + 0.3));
-    cone(0.4, 2.4 + (i % 3) * 0.5, flameM, fr.P.clone().addScaledVector(out, R(u) * 0.8), out.clone().multiplyScalar(0.5).addScaledVector(fr.T, 0.9), fr.up);
-  }
-  const legAt = (u: number, front: boolean) => {
-    const fr = frame(u), r = R(u);
-    for (const sx of [-1, 1]) {
-      const sd = fr.side.clone().multiplyScalar(sx), fw = fr.T.clone().multiplyScalar(front ? -1 : 0.6);
-      // Shoulder bulge where the leg meets the body.
-      const sh = fr.P.clone().addScaledVector(sd, r * 0.3).addScaledVector(fr.up, -r * 0.2), sb = fr.P.clone().addScaledVector(sd, r * 0.62).addScaledVector(fr.up, -r * 0.42);
-      const bul = new T.Mesh(new T.SphereGeometry(1, 18, 12), HM);
-      bul.position.copy(sb);
-      bul.quaternion.setFromUnitVectors(YV, fr.T);
-      bul.scale.set(r * 0.62, r * 1.05, r * 0.62);
-      g.add(bul);
-      const el = sb.clone().addScaledVector(sd, 1.9).addScaledVector(fr.up, -3.2).addScaledVector(fw, 2.1);
-      const wr = el.clone().addScaledVector(sd, 0.3).addScaledVector(fr.up, -3.0).addScaledVector(fw, 2.0);
-      ttube([sh, sb, sb.clone().lerp(el, 0.5).addScaledVector(sd, 0.3).addScaledVector(fr.up, 0.2), el], 1.35, 0.95, HM);
-      ttube([el, el.clone().lerp(wr, 0.5).addScaledVector(fw, -0.2), wr], 0.9, 0.6, HM);
-      const kj = new T.Mesh(new T.SphereGeometry(0.98, 14, 10), HM);
-      kj.position.copy(el);
-      g.add(kj);
-      for (let k = 0; k < 3; k++) cone(0.36, 2.6 - k * 0.4, flameM, el, fr.T.clone().multiplyScalar(front ? 1 : 0.4).addScaledVector(fr.up, 0.35 + k * 0.3).addScaledVector(sd, 0.3), sd);
-      // Foot: wrist, palm, four jointed toes forward and a dewclaw behind, each ending in a hooked claw.
-      const dn = fr.up.clone().negate(), ff = fr.T.clone().multiplyScalar(front ? -1 : 1), pc = wr.clone().addScaledVector(dn, 0.55).addScaledVector(ff, 0.45);
-      ttube([wr, wr.clone().lerp(pc, 0.5).addScaledVector(ff, -0.05), pc], 0.62, 0.52, HM);
-      const palm = new T.Mesh(new T.SphereGeometry(0.62, 16, 12), HM);
-      palm.position.copy(pc);
-      palm.scale.set(1.15, 0.8, 1.15);
-      g.add(palm);
-      const dir0 = ff.clone().addScaledVector(sd, 0.35).normalize(), lat = new T.Vector3().crossVectors(dn, dir0).normalize();
-      const toe = (dir: T.Vector3, L1: number, L2: number, rr: number, tl: number) => {
-        const b0 = pc.clone().addScaledVector(dir, 0.35), k1 = b0.clone().addScaledVector(dir, L1).addScaledVector(dn, 0.05), k2 = k1.clone().addScaledVector(dir, L2).addScaledVector(dn, 0.4);
-        ttube([b0, b0.clone().lerp(k1, 0.5).addScaledVector(dn, -0.12), k1], rr, rr * 0.8, HM);
-        const kn = new T.Mesh(new T.SphereGeometry(rr * 0.85, 10, 8), HM);
-        kn.position.copy(k1);
-        g.add(kn);
-        ttube([k1, k1.clone().lerp(k2, 0.5).addScaledVector(dn, -0.08), k2], rr * 0.78, rr * 0.62, HM);
-        const kn2 = new T.Mesh(new T.SphereGeometry(rr * 0.66, 10, 8), HM);
-        kn2.position.copy(k2);
-        g.add(kn2);
-        ttube([k2, k2.clone().addScaledVector(dir, tl * 0.55).addScaledVector(dn, tl * 0.1), k2.clone().addScaledVector(dir, tl * 0.8).addScaledVector(dn, tl * 0.55), k2.clone().addScaledVector(dir, tl * 0.65).addScaledVector(dn, tl)], rr * 0.62, 0.012, clawM);
-      };
-      for (let k = 0; k < 4; k++) {
-        const an = (k - 1.5) * 0.42;
-        toe(dir0.clone().multiplyScalar(Math.cos(an)).addScaledVector(lat, Math.sin(an)).addScaledVector(dn, 0.15).normalize(), 1.05 - Math.abs(k - 1.5) * 0.12, 0.85, 0.3, 1.25);
-      }
-      toe(ff.clone().negate().addScaledVector(sd, 0.4).addScaledVector(dn, 0.3).normalize(), 0.5, 0.45, 0.24, 0.9);
-      for (let k = 0; k < 3; k++) cone(0.3, 1.9 - k * 0.35, flameM, wr, ff.clone().multiplyScalar(-0.9).addScaledVector(fr.up, 0.45 + k * 0.25).addScaledVector(sd, 0.2 + k * 0.15), sd);
-    }
-  };
-  await slice();
-  legAt(0.13, true);
-  legAt(0.5, false);
-  await slice();
-  // Tail plume: 11 wavy locks fanning out of the tip.
-  const tf = frame(0.975);
-  for (let k = 0; k < 11; k++) {
-    const an = -1.15 + (k / 10) * 2.3,
-      dir = tf.T.clone().multiplyScalar(Math.cos(an)).addScaledVector(tf.up, Math.sin(an)),
-      pr = tf.up.clone().multiplyScalar(-Math.sin(an)).addScaledVector(tf.side, ((k % 3) - 1) * 0.6),
-      L = 8.5 - Math.abs(an) * 3 + (k % 2) * 1.2;
-    ttube([tf.P, tf.P.clone().addScaledVector(dir, L * 0.35).addScaledVector(pr, 0.4), tf.P.clone().addScaledVector(dir, L * 0.7).addScaledVector(pr, -0.5), tf.P.clone().addScaledVector(dir, L).addScaledVector(pr, 0.9)], 0.62 - Math.abs(an) * 0.15, 0.02, k % 2 ? spineM : flameM);
-  }
-  const hornM = new T.MeshBasicMaterial({ color: new T.Color(1.35, 1.15, 0.75) }),
-    whiskM = new T.MeshBasicMaterial({ color: new T.Color(1.5, 1.05, 0.35) }),
-    eyeM = new T.MeshBasicMaterial({ color: new T.Color(2.4, 1.3, 0.25) }),
-    inkM = new T.MeshBasicMaterial({ color: 0x0a0608 }),
-    toothM = new T.MeshBasicMaterial({ color: new T.Color(1.15, 1.1, 0.95) }),
-    mouthM = new T.MeshBasicMaterial({ color: new T.Color(0.9, 0.12, 0.06), side: DS }),
-    flameB = new T.MeshBasicMaterial({ color: new T.Color(1.2, 0.8, 0.3), side: DS }),
-    maneY = new T.MeshBasicMaterial({ color: new T.Color(1.6, 1.3, 0.7), side: DS });
-  const hd = new T.Group();
-  g.add(hd);
-  const P0 = curve.getPointAt(0), fwd = curve.getTangentAt(0).negate();
-  hd.position.copy(P0).addScaledVector(fwd, 1.2);
-  hd.quaternion.setFromUnitVectors(V(0, 0, 1), fwd);
-  hd.rotateX(0.22);
-  hd.scale.setScalar(1.55);
-  const mesh = (geo: T.BufferGeometry, mt: T.Material, p: number[], sc?: number[]) => {
-    const m = new T.Mesh(geo, mt);
-    m.position.set(p[0], p[1], p[2]);
-    if (sc) m.scale.set(sc[0], sc[1], sc[2]);
-    hd.add(m);
-    return m;
-  };
-  mesh(new T.SphereGeometry(1.7, 22, 16), HM, [0, 0.3, 0], [1.05, 0.95, 1.25]);
-  const snG = new T.CylinderGeometry(0.85, 1.25, 4.2, 14);
-  snG.rotateX(Math.PI / 2);
-  mesh(snG, HM, [0, 0.05, 2.9], [1.15, 0.62, 1]);
-  mesh(new T.SphereGeometry(0.75, 14, 10), HM, [0, 0.38, 4.9], [1.35, 0.8, 0.9]);
-  for (const sx of [-1, 1]) {
-    mesh(new T.SphereGeometry(0.17, 8, 6), inkM, [sx * 0.45, 0.58, 5.45]);
-    mesh(new T.SphereGeometry(0.62, 12, 8), HM, [sx * 0.85, 1.12, 1.3], [0.85, 0.5, 1.35]);
-    mesh(new T.SphereGeometry(0.42, 14, 10), eyeM, [sx * 1.08, 0.82, 1.6]);
-    mesh(new T.SphereGeometry(0.17, 8, 6), inkM, [sx * 1.4, 0.86, 1.8]);
-    // Antler horns (main beam + two tines), whiskers and a fang.
-    ttube([V(sx * 0.55, 1.35, 0.1), V(sx * 1.0, 2.5, -1.6), V(sx * 1.3, 3.3, -3.6), V(sx * 1.2, 4.6, -5.8)], 0.36, 0.06, hornM, hd);
-    ttube([V(sx * 1.05, 2.7, -2.0), V(sx * 1.7, 3.7, -2.2), V(sx * 2.0, 4.6, -3.1)], 0.18, 0.04, hornM, hd);
-    ttube([V(sx * 1.25, 3.2, -3.4), V(sx * 1.9, 4.2, -3.9), V(sx * 2.1, 5.0, -4.9)], 0.15, 0.03, hornM, hd);
-    cone(0.16, 1.4, toothM, V(sx * 0.62, -0.2, 5.0), V(0, -1, 0.05), null, hd);
-    ttube([V(sx * 1.0, 0.25, 4.7), V(sx * 2.4, 0.55, 4.8), V(sx * 3.6, -0.3, 3.0), V(sx * 4.8, -1.6, 0.2), V(sx * 5.6, -3.6, -3.5), V(sx * 5.4, -5.6, -7), V(sx * 6.8, -5.2, -10.5), V(sx * 8.2, -3.4, -13)], 0.1, 0.015, whiskM, hd);
-    cone(0.3, 1.9, flameB, V(sx * 0.95, 1.4, 1.1), V(sx * 0.4, 0.9, -0.8), V(1, 0, 0), hd);
-    for (let z = 3.3; z <= 5.1; z += 0.45) cone(0.1, z > 4.8 ? 0.8 : 0.45, toothM, V(sx * 0.78, -0.25, z), V(0, -1, 0.1), null, hd);
-  }
-  // Mane: 24 swept-back locks, alternating red flame and gold.
-  for (let i = 0; i < 24; i++) {
-    const an = -0.22 * Math.PI + (i / 23) * 1.44 * Math.PI, dx = Math.cos(an), dy = Math.sin(an), Ln = 5 + (i % 4) * 1.4, s0 = V(dx * 1.3, 0.4 + dy * 1.2, -0.6);
-    ttube([s0, s0.clone().add(V(dx * 1.2, dy * 0.9 + 0.7, -Ln * 0.35)), s0.clone().add(V(dx * 2.0, dy * 1.3 + 0.2, -Ln * 0.7)), s0.clone().add(V(dx * 2.6, dy * 1.2 + 1.1, -Ln))], 0.34, 0.03, i % 2 ? maneY : flameB, hd);
-  }
-  for (let k = -1; k <= 1; k++) cone(0.24, 2 - Math.abs(k) * 0.4, flameB, V(k * 0.45, -1.3, 1.2), V(k * 0.3, -1, -0.7), V(1, 0, 0), hd);
-  const jaw = new T.Group();
-  jaw.position.set(0, -0.55, 0.6);
-  jaw.rotation.x = 0.55;
-  hd.add(jaw);
-  // Beard under the jaw, the tongue, two lower fangs.
-  for (let k = 0; k < 7; k++) {
-    const x = (k - 3) * 0.28, s0 = V(x, -0.45, 2.0 - Math.abs(k - 3) * 0.2);
-    ttube([s0, s0.clone().add(V(x * 0.5, -1.3, -0.5)), s0.clone().add(V(x * 0.8, -2.6, -1.7)), s0.clone().add(V(x, -3.3, -3.4))], 0.2, 0.02, k % 2 ? maneY : flameB, jaw);
-  }
-  ttube([V(0, 0.05, 0.8), V(0, 0.3, 2.4), V(0, 0.1, 3.8), V(0, 0.6, 5.0)], 0.32, 0.08, mouthM, jaw);
-  for (const sx of [-1, 1]) cone(0.14, 1.1, toothM, V(sx * 0.5, 0.1, 3.9), V(0, 1, 0.1), null, jaw);
-  const jG = new T.CylinderGeometry(0.55, 0.95, 3.9, 12);
-  jG.rotateX(Math.PI / 2);
-  const jm = new T.Mesh(jG, HM);
-  jm.scale.set(1.05, 0.45, 1);
-  jm.position.set(0, -0.15, 2.3);
-  jaw.add(jm);
-  for (const sx of [-1, 1])
-    for (let z = 1.6; z <= 3.8; z += 0.5) {
-      const tt = new T.Mesh(new T.ConeGeometry(0.09, 0.4, 5), toothM);
-      tt.position.set(sx * 0.55, 0.15, z);
-      jaw.add(tt);
-    }
-  const mo = mesh(new T.PlaneGeometry(1.3, 3.2), mouthM, [0, -0.6, 3.1]);
-  mo.rotation.x = -Math.PI / 2 + 0.2;
-  g.updateMatrixWorld(true);
-  return { uni: dragonUni, head: hd.localToWorld(V(0, -0.5, 5.2)) };
+  return { gates, gateMats, clocks };
 }

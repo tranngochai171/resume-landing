@@ -2,6 +2,7 @@ import type { Engine } from './engine';
 import { animShards } from './shards';
 import { placeCraft } from './craft';
 import { animAirships } from './airships';
+import { animDragon, sendDragon } from './dragon';
 
 /** Per-frame life of the city: lens, rain, searchlights and airships, sky traffic, gate holograms, the dragon's fire, Bến Thành clocks. */
 export function animateWorld(e: Engine, dt: number, t: number) {
@@ -54,16 +55,19 @@ export function animateWorld(e: Engine, dt: number, t: number) {
     g.scan.material.opacity = 0.3 + 0.12 * Math.sin(t * 1.2 + i);
   });
 
-  // The dragon breathes fire for 3.2s whenever the camera comes within range (7s cooldown).
-  const F = W.fire, hp = W.dragonHead, dist = c.position.z - hp.z, DUR = 3.2;
+  // The dragon breathes fire for 3.2s whenever it faces a camera within range (7s cooldown).
+  const D = W.dragon, F = W.fire, hp = D.mouth, DUR = 3.2, want = ride ? 'home' : 'sky';
+  if (D.mode !== want) sendDragon(D, want);
+  const to = e.v3.copy(c.position).sub(hp), dist = to.length();
   F.cd -= dt;
-  if (dist > 8 && dist < 170 && F.cd <= 0) {
+  if (dist > 14 && dist < 150 && to.dot(D.dir) > dist * 0.6 && F.cd <= 0) {
     F.t = 0;
     F.cd = 7;
     e.audio.sfx('fire');
   }
   F.t += dt;
   const on = F.t < DUR ? Math.sin(Math.min(1, F.t / DUR) * Math.PI) : 0;
+  animDragon(D, dt, t, c.position, on, ride ? 0 : Math.max(0, c.position.y - 190));
   if (F.t < DUR) {
     let n = Math.floor(dt * 560 * (0.4 + on) + Math.random());
     while (n-- > 0) {
@@ -72,9 +76,10 @@ export function animateWorld(e: Engine, dt: number, t: number) {
       F.pos[k] = hp.x + (Math.random() - 0.5) * 0.6;
       F.pos[k + 1] = hp.y + (Math.random() - 0.5) * 0.6;
       F.pos[k + 2] = hp.z;
-      F.vel[k] = (Math.random() - 0.5) * 7;
-      F.vel[k + 1] = -7 + (Math.random() - 0.5) * 5;
-      F.vel[k + 2] = 38 + Math.random() * 20;
+      const sp = D.v + 34 + Math.random() * 20;
+      F.vel[k] = D.dir.x * sp + (Math.random() - 0.5) * 7;
+      F.vel[k + 1] = D.dir.y * sp + (Math.random() - 0.5) * 5;
+      F.vel[k + 2] = D.dir.z * sp + (Math.random() - 0.5) * 7;
       F.life[i] = 0;
       F.max[i] = 0.9 + Math.random() * 0.8;
       F.sz[i] = 0.8 + Math.random() * 1.1;
@@ -101,7 +106,7 @@ export function animateWorld(e: Engine, dt: number, t: number) {
     ga.aSize.needsUpdate = true;
   }
   F.light.intensity = on * (2.2 + Math.sin(t * 11) * 0.3);
-  W.dragonUni.uFire.value = on * 0.6;
+  F.light.position.copy(hp);
   const fe = e.el('fx-fire');
   if (fe) fe.style.opacity = String(on * Math.max(0, 1 - Math.abs(dist - 50) / 150));
 

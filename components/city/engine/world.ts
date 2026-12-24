@@ -3,6 +3,7 @@ import { CPS } from '../data';
 import { mkRng } from './pure';
 import { canvasTex, radialTex, signTex, type Fonts } from './textures';
 import { buildGates, type GateBits } from './monuments';
+import { buildDragon, type Dragon } from './dragon';
 import type { Slice } from './yield';
 
 export type Uni = {
@@ -33,6 +34,7 @@ export type Fire = {
 };
 
 export type World = GateBits & {
+  dragon: Dragon;
   uni: Uni;
   sky: T.Mesh;
   clearZ: { z0: number; z1: number; y: number }[];
@@ -598,10 +600,11 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   await slice();
 
   const gates = await buildGates(scene, { rnd, addSign, fonts, uni }, slice);
+  const dragon = await buildDragon(scene, uni, slice);
 
   // Height the sky traffic climbs to while crossing each gate.
-  const CLR: Record<string, number> = { about: 36, work: 29, ledger: 41, stack: 40, contact: 54 };
-  const clearZ = CPS.map((cp) => ({ z0: cp.z + (cp.id === 'stack' ? 64 : 24), z1: cp.z - (cp.id === 'stack' ? 200 : 18), y: CLR[cp.id] }));
+  const CLR: Record<string, number> = { about: 36, work: 29, ledger: 41, stack: 68, contact: 54 };
+  const clearZ = CPS.map((cp) => ({ z0: cp.z + (cp.id === 'stack' ? 80 : 24), z1: cp.z - (cp.id === 'stack' ? 200 : 18), y: CLR[cp.id] }));
 
   // Dragon fire particles.
   const NF = 1400;
@@ -626,7 +629,6 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   firePts.visible = false;
   scene.add(firePts);
   const fireLight = new T.PointLight(0xff8a2a, 0, 120, 0);
-  fireLight.position.copy(gates.dragonHead);
   scene.add(fireLight);
   await slice();
   const fire: Fire = { n: NF, pos, vel: new Float32Array(NF * 3), life, max: new Float32Array(NF).fill(1), sz, next: 0, pts: firePts, light: fireLight, t: 99, cd: 0 };
@@ -687,5 +689,5 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   rain.frustumCulled = false;
   scene.add(rain);
 
-  return { ...gates, uni, sky, clearZ, fire, sp, spBody, spLight, rain };
+  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain };
 }
