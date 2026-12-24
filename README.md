@@ -34,7 +34,8 @@ You can also steer, fly, look for eight hidden data shards, or race the dragon t
 - three.js draws the city, without a game engine.
 - The street, the gates, the bike and the dragon are built by code.
   Only the people and the rider's arms start from openly licensed models.
-- The music and the engine sound are made in the browser while you ride. There are no sound files.
+- The music and the engine sound are made in the browser while you ride.
+  There are no sound files.
 - The city lowers its own sharpness and leaves out reflections on slower devices.
 
 ## Run it
@@ -63,7 +64,8 @@ pnpm build
 ```
 
 - `pnpm test` runs the unit tests.
-- `playwright test` opens the site in a real browser, on a desktop and on a phone screen. It starts the site on port 3000 if it is not running yet.
+- `playwright test` opens the site in a real browser, on a desktop and on a phone screen.
+  It starts the site on port 3000 if it is not running yet.
 - `pnpm build` writes the finished site to `out/`.
 
 ## Where things are
