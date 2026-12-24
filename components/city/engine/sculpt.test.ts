@@ -36,6 +36,16 @@ describe('sculpt', () => {
     expect(Array.from(edges.values()).filter((n) => n !== 2)).toEqual([]);
   });
 
+  it('skips empty space without losing a thin part', async () => {
+    let looks = 0;
+    const f = (x: number, y: number, z: number) => (looks++, Math.min(ell(x, y, z, [0, 0, 0], [1, 0.8, 1.2]), cap(x, y, z, [0, 0, 0], [1.1, 3.1, 1.3], 0.1, 0.1)));
+    const g = await sculpt(f, [-1.6, -1.4, -1.8], [1.6, 3.6, 1.8], 0.12, now);
+    g.computeBoundingBox();
+    expect(g.boundingBox!.max.y).toBeCloseTo(3.2, 1);
+    // Nine looks per vertex are for its normal and shading, the rest went into finding the surface.
+    expect(looks - 9 * g.attributes.position.count).toBeLessThan(0.6 * 28 * 43 * 31);
+  });
+
   it('tapers tubes that face out', () => {
     expect(outward(taper([[0, 0, 0], [0.3, 1, 0], [1, 2, 0.4]], (t) => 0.3 * (1 - t) + 0.01))).toBeGreaterThan(0.99);
   });

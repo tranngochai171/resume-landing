@@ -36,10 +36,18 @@ export const cap = (x: number, y: number, z: number, a: P3, b: P3, ra: number, r
 export async function sculpt(f: Sdf, lo: P3, hi: P3, h: number, slice: Slice, flesh?: (x: number, y: number, z: number, ny: number) => number): Promise<T.BufferGeometry> {
   const nx = Math.ceil((hi[0] - lo[0]) / h) + 1, ny = Math.ceil((hi[1] - lo[1]) / h) + 1, nz = Math.ceil((hi[2] - lo[2]) / h) + 1;
   const v = new Float32Array(nx * ny * nz), id = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) {
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[id(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
-    await slice();
-  }
+  // Away from the surface only the sign counts, so one look at its middle settles a whole block of points.
+  // The 1.3 is slack: the distance to an ellipsoid is only approximate.
+  const B = 4, mid = (B - 1) / 2, far = h * (Math.sqrt(3) * mid + 1) * 1.3;
+  for (let k0 = 0; k0 < nz; k0 += B)
+    for (let j0 = 0; j0 < ny; j0 += B) {
+      for (let i0 = 0; i0 < nx; i0 += B) {
+        const d = f(lo[0] + (i0 + mid) * h, lo[1] + (j0 + mid) * h, lo[2] + (k0 + mid) * h), near = Math.abs(d) < far;
+        for (let k = k0; k < Math.min(k0 + B, nz); k++)
+          for (let j = j0; j < Math.min(j0 + B, ny); j++) for (let i = i0; i < Math.min(i0 + B, nx); i++) v[id(i, j, k)] = near ? f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h) : d;
+      }
+      await slice();
+    }
   const pos: number[] = [], idx: number[] = [], cell = new Int32Array(nx * ny * nz).fill(-1);
   const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], c = new Float32Array(8);
   for (let k = 0; k < nz - 1; k++) {
