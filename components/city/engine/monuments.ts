@@ -1,5 +1,8 @@
 import * as T from 'three';
 import { CPS } from '../data';
+import { Kit } from './gates/kit';
+import { ngoMon } from './gates/ngoMon';
+import { gateMaterials } from './gates/paint';
 import { canvasTex, type Fonts } from './textures';
 import type { Uni } from './world';
 import type { Slice } from './yield';
@@ -175,6 +178,7 @@ export async function buildGates(scene: T.Scene, { rnd, addSign, fonts, uni }: C
   };
   const DIRS: P3[] = [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]];
 
+  const mats = await gateMaterials(slice);
   for (const cp of CPS) {
     await slice();
     const g = new T.Group();
@@ -389,106 +393,9 @@ export async function buildGates(scene: T.Scene, { rnd, addSign, fonts, uni }: C
     };
 
     if (cp.id === 'about') {
-      // Ngọ Môn: U-shaped stone base (main body + two forward wings), the two-storey Lầu Ngũ Phụng on top.
-      for (const sx of [-1, 1]) {
-        sbox(15, 11, 10, sx * 21.5, 5.5, 0);
-        sbox(15.6, 1, 10.6, sx * 21.5, 0.5, 0);
-        sbox(2.5, 11, 10, sx * 7.75, 5.5, 0);
-        sbox(5, 4, 10, sx * 11.5, 9, 0);
-        sbox(7, 11, 14, sx * 25.5, 5.5, 12);
-        sbox(7.6, 1, 14.6, sx * 25.5, 0.5, 12);
-        sbox(7.6, 0.5, 14.6, sx * 25.5, 11.15, 12, ridgeM);
-        box(5, 7, 0.3, sx * 11.5, 3.5, -1.5, darkM);
-        box(0.2, 7, 10, sx * 9.05, 3.5, 0, darkM);
-        box(0.2, 7, 10, sx * 13.95, 3.5, 0, darkM);
-        poly([[sx * 9, 0.2, zf], [sx * 9, 7, zf], [sx * 14, 7, zf], [sx * 14, 0.2, zf]], lW);
-        door(1.8, 4.2, sx * 25.5, 0.1, 19.03);
-        arch(sx * 25.5, 3.6, 6.1, 19.07, lW);
-        box(0.25, 8.3, 3.2, sx * 6.3, 4.15, -3.3, redLac);
-        for (let k = 0; k < 5; k++)
-          for (let j = 0; j < 2; j++) {
-            const st = new T.Mesh(new T.SphereGeometry(0.09, 6, 4), goldB);
-            st.position.set(sx * 6.15, 1.2 + k * 1.5, -4.3 + j * 2);
-            g.add(st);
-          }
-      }
-      sbox(13, 2.5, 10, 0, 9.75, 0);
-      sbox(58.6, 0.5, 10.6, 0, 11.15, 0, ridgeM);
-      poly([[-6.5, 0.2, zf], [-6.5, 8.5, zf], [6.5, 8.5, zf], [6.5, 0.2, zf]], lG);
-      poly([[-22, 11.45, zf + 0.25], [22, 11.45, zf + 0.25]], lG);
-      // Warm floodlight pools washing up the stone.
-      const flT = canvasTex(128, 256, (fg) => {
-        const rg = fg.createRadialGradient(64, 262, 4, 64, 262, 250);
-        rg.addColorStop(0, 'rgba(255,196,120,.9)');
-        rg.addColorStop(0.45, 'rgba(255,150,80,.28)');
-        rg.addColorStop(1, 'rgba(255,120,60,0)');
-        fg.fillStyle = rg;
-        fg.fillRect(0, 0, 128, 256);
-      });
-      const flM = new T.MeshBasicMaterial({ map: flT, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.55 });
-      [[-24, 5.07, 9], [-17, 5.07, 6], [-7.75, 5.07, 2.4], [7.75, 5.07, 2.4], [17, 5.07, 6], [24, 5.07, 9], [-25.5, 19.07, 7], [25.5, 19.07, 7]].forEach(([x, z, w]) => {
-        const p = new T.Mesh(new T.PlaneGeometry(w, 11), flM);
-        p.position.set(x, 5.5, z);
-        g.add(p);
-      });
-      // Glazed balustrade around the platform.
-      postRun(-22.3, 4.7, 22.3, 4.7);
-      postRun(-28.7, -4.7, 28.7, -4.7);
-      for (const sx of [-1, 1]) {
-        postRun(sx * 22.3, 4.7, sx * 22.3, 18.7);
-        postRun(sx * 22.3, 18.7, sx * 28.7, 18.7);
-        postRun(sx * 28.7, 18.7, sx * 28.7, -4.7);
-      }
-      // Lầu Ngũ Phụng, lower storey.
-      box(41, 0.3, 7.6, 0, 11.55, 0, woodM);
-      colRow(-19.6, 19.6, 17, 3.3, 11.7, 3.7);
-      colRow(-19.6, 19.6, 17, -3.3, 11.7, 3.7);
-      box(39.2, 3.3, 0.2, 0, 13.4, 2.45, panelM);
-      box(39.2, 3.3, 0.2, 0, 13.4, -2.45, panelM);
-      const lat: number[] = [];
-      for (let k = 0; k < 16; k++) {
-        const x0 = -19.6 + k * 2.45 + 0.4, x1 = x0 + 1.65;
-        if (k === 7 || k === 8) continue;
-        lat.push(x0, 12.3, 2.57, x1, 12.3, 2.57, x1, 12.3, 2.57, x1, 14.3, 2.57, x1, 14.3, 2.57, x0, 14.3, 2.57, x0, 14.3, 2.57, x0, 12.3, 2.57, (x0 + x1) / 2, 12.3, 2.57, (x0 + x1) / 2, 14.3, 2.57);
-      }
-      const lg = new T.BufferGeometry();
-      lg.setAttribute('position', new T.Float32BufferAttribute(lat, 3));
-      g.add(new T.LineSegments(lg, lW));
-      box(4.2, 2.8, 0.1, 0, 13.3, 2.58, darkM);
-      box(41.2, 0.55, 7.2, 0, 15.45, 0, redLac);
-      addSign('NGỌ MÔN', '#ffc53d', false, 4.2, 1.2, 0, 14.35, cp.z + 3.62, 0);
-      tRoof(46, 11.5, 2.2, 0, 15.6, 0, gTile, lGr);
-      // Upper storey: the imperial-yellow centre pavilion flanked by green ones.
-      box(11, 3.4, 5.4, 0, 18.7, 0, panelM);
-      colRow(-5.3, 5.3, 5, 2.85, 17, 3.4);
-      colRow(-5.3, 5.3, 5, -2.85, 17, 3.4);
-      box(11.4, 0.4, 5.8, 0, 20.35, 0, redLac);
-      tRoof(15, 9, 1.6, 0, 20.4, 0, yTile, lG);
-      box(8, 1.6, 4.2, 0, 22.4, 0, panelM);
-      colRow(-3.8, 3.8, 4, 2.15, 21.6, 1.6);
-      tRoof(11, 6.6, 2.6, 0, 23.1, 0, yTile, lG, 'moon');
-      for (const sx of [-1, 1]) {
-        box(7, 2.6, 4.6, sx * 12, 18.5, 0, panelM);
-        colRow(sx * 9, sx * 15, 4, 2.45, 17.2, 2.6);
-        box(7.4, 0.35, 5, sx * 12, 19.85, 0, redLac);
-        tRoof(10, 7.6, 1.3, sx * 12, 19.9, 0, gTile, lGr);
-        box(4.5, 1.2, 3.4, sx * 12, 21.6, 0, panelM);
-        tRoof(7.6, 5.6, 2, sx * 12, 22.1, 0, gTile, lGr);
-        box(4, 2, 4, sx * 18.3, 18.2, 0, panelM);
-        tRoof(5.8, 6, 1.6, sx * 18.3, 19.1, 0, gTile, lGr);
-        // Wing pavilions over the U arms.
-        box(5.2, 3, 5.2, sx * 25.5, 13, 14.5, panelM);
-        for (const cx of [-2.6, 0, 2.6]) for (const cz of [-2.6, 2.6]) cols.push([sx * 25.5 + cx, 14.5 + cz, 11.4, 3.3]);
-        box(5.6, 0.4, 5.6, sx * 25.5, 14.75, 14.5, redLac);
-        tRoof(8.5, 8.5, 1.5, sx * 25.5, 14.9, 14.5, gTile, lGr);
-        box(3.4, 1.4, 3.4, sx * 25.5, 17, 14.5, panelM);
-        tRoof(6, 6, 2.2, sx * 25.5, 17.6, 14.5, gTile, lGr);
-      }
-      flush();
-      [-15, -9, -3, 3, 9, 15].forEach((x) => lantern(x, 14.2, 5.2));
-      lantern(-25.5, 13.6, 17.8);
-      lantern(25.5, 13.6, 17.8);
-      hy = 32;
+      const k = new Kit();
+      hy = ngoMon(k, mats).hy;
+      await k.build(g, slice);
     } else if (cp.id === 'work') {
       // Chùa Cầu: the arched covered bridge on stone piers, with its little temple jutting out of the middle.
       const XL = 19, yD = (x: number) => 8.9 + 1.2 * (1 - (x / XL) ** 2), yD0 = yD(0);
