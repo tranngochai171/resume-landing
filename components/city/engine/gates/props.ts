@@ -26,8 +26,8 @@ export function palm(k: Kit, m: GateMaterials, pot: ReturnType<GateMaterials['pl
   });
 }
 
-/** An old broad-leaved tree, `h` high, its crown about as wide. */
-export function tree(k: Kit, m: GateMaterials, bark: ReturnType<GateMaterials['plaster']>, x: number, z: number, h: number, seed: number) {
+/** A broad-leaved tree, `h` high, its crown about as wide; `tint` turns the leaves into blossom. */
+export function tree(k: Kit, m: GateMaterials, bark: ReturnType<GateMaterials['plaster']>, x: number, z: number, h: number, seed: number, tint: V3 = [1, 1, 1]) {
   const r = mkRng(seed), R = h * 0.4;
   k.put(x, 0, z, r() * 6, () => {
     k.tube(bark, [[0, 0, 0], [0.3, h * 0.25, 0.2], [-0.2, h * 0.5, 0], [0.3, h * 0.75, 0.3]], h * 0.045, h * 0.015, 7, 6);
@@ -38,7 +38,7 @@ export function tree(k: Kit, m: GateMaterials, bark: ReturnType<GateMaterials['p
         const up = 1 - (2 * (i + 0.5)) / n, a = i * 2.4, d = R * size * (0.66 + 0.34 * r()), w = Math.sqrt(1 - up * up), s = h * (0.2 + 0.12 * r());
         k.put(cx * R + Math.cos(a) * w * d, cy * h + up * d * 0.8, cz * R + Math.sin(a) * w * d, r() * 6.3, () => {
           const lean = (r() - 0.5) * 1.6;
-          k.sheet(m.leaves, 1, 1, (u, v) => [(u - 0.5) * s, (v - 0.5) * s * Math.cos(lean), (v - 0.5) * s * Math.sin(lean), u, v]);
+          k.light(tint, () => k.sheet(m.leaves, 1, 1, (u, v) => [(u - 0.5) * s, (v - 0.5) * s * Math.cos(lean), (v - 0.5) * s * Math.sin(lean), u, v]));
         });
       }
   });

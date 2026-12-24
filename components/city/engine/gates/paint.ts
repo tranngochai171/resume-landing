@@ -266,7 +266,7 @@ export async function gateMaterials(slice: Slice) {
     cap,
     under,
     /** Glazed or plastered surface in any colour. */
-    plaster: (c: number) => painted(T_.plaster, 7, c),
+    plaster: (c: number, size = 7) => painted(T_.plaster, size, c),
     mosaic: (c: number) => painted(T_.mosaic, 2.2, c, { roughness: 0.45 }),
     /** Large grey ashlar and thin old bricks, for walls `h` high. */
     ashlar: (h: number, c = 0xb4b3ae) => painted(T_.ashlar, h, c),

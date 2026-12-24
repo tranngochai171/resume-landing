@@ -3,7 +3,7 @@ import { CPS } from '../data';
 import { mkRng } from './pure';
 import { canvasTex, radialTex, signTex, type Fonts } from './textures';
 import { buildGates, type GateBits } from './monuments';
-import { onSquare, OPEN } from './gates/plan';
+import { isLamp, onSquare, OPEN } from './gates/plan';
 import { buildDragon, type Dragon } from './dragon';
 import { buildTrack, type Track } from './track';
 import type { Slice } from './yield';
@@ -375,9 +375,9 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   const pools = new T.InstancedMesh(new T.PlaneGeometry(13, 13), new T.MeshBasicMaterial({ map: poolT, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), lamps.length);
   const lc = [[2.2, 0.4, 1.3], [0.35, 1.9, 2.3], [2.0, 1.4, 0.8]];
   const flat = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2);
-  const lampZ = (z: number) => zOf({ x: 12.6, z, w: 1, d: 1 });
+  const lampZ = (l: { s: number; z: number }) => l.z + (isLamp(l.s, l.z) ? 0 : 20000);
   lamps.forEach((l, i) => {
-    const z = lampZ(l.z);
+    const z = lampZ(l);
     m.compose(p.set(l.s * 12.6, 0, z), q.identity(), one);
     poles.setMatrixAt(i, m);
     m.compose(p.set(l.s * 11.4, 10, z), q, one);
@@ -406,7 +406,7 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   });
   const cones = new T.InstancedMesh(coneG, coneM, lamps.length);
   lamps.forEach((l, i) => {
-    m.compose(p.set(l.s * 10.9, 9.75, lampZ(l.z)), q.identity(), one);
+    m.compose(p.set(l.s * 10.9, 9.75, lampZ(l)), q.identity(), one);
     cones.setMatrixAt(i, m);
     const c = lc[i % 3];
     cones.setColorAt(i, new T.Color(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5));
@@ -609,12 +609,11 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   scene.add(heroM);
   await slice();
 
-  const gates = await buildGates(scene, { rnd, addSign, fonts, uni }, slice);
+  const gates = await buildGates(scene, fonts, slice);
   const dragon = await buildDragon(scene, uni, slice);
 
-  // Height the sky traffic climbs to while crossing each gate.
-  const CLR: Record<string, number> = { about: 36, work: 29, ledger: 41, stack: 68, contact: 54 };
-  const clearZ = CPS.map((cp) => ({ z0: cp.z + (cp.id === 'stack' ? 80 : 24), z1: cp.z - (cp.id === 'stack' ? 200 : 18), y: CLR[cp.id] }));
+  // The sky traffic climbs over the label of every gate; at the dragon bridge over the living dragon's rounds.
+  const clearZ = CPS.map((cp, i) => (cp.id === 'stack' ? { z0: cp.z + 80, z1: cp.z - 216, y: 68 } : { z0: cp.z + 42, z1: cp.z - 23, y: gates.gates[i].hy + 5 }));
 
   // Dragon fire particles.
   const NF = 1400;

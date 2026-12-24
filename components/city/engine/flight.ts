@@ -112,8 +112,8 @@ export function poseSpine(path: Path, s: number, wave: number, amp: number, P: F
   }
 }
 
-/** Height the dragon keeps over each gate. */
-const OVER: Record<SectorId, number> = { about: 44, work: 38, ledger: 49, stack: 23, contact: 63 };
+/** Height the dragon keeps over each gate. It passes the steel dragon of the bridge at eye level. */
+const OVER: Record<SectorId, number> = { about: 44, work: 43, ledger: 60, stack: 23, contact: 65 };
 /** Stretches of open avenue where it corkscrews: from, to, turns. */
 const CORK: [number, number, number][] = [[-385, -625, 3], [-1385, -1625, 3]];
 
@@ -152,7 +152,8 @@ export function homePath(): Path {
   const cz = -1792, H = 52, r = 19, cy = 37, L = 4 * H + 2 * Math.PI * r, N = 20;
   const loop = Array.from({ length: N }, (_, i) => {
     let d = (i / N) * L, y: number, z: number;
-    const x = 6.5 * Math.sin((i / N) * Math.PI * 4 + 0.4);
+    // Kept to the right, clear of the steel dragon along the left kerb.
+    const x = 1.5 - 5.5 * Math.sin((i / N) * Math.PI * 4 + 0.4);
     // High and away from the rider, down, low towards the rider, up again.
     if (d < 2 * H) return [x, cy + r, cz + H - d] as V3;
     d -= 2 * H;

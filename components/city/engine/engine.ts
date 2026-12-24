@@ -258,7 +258,7 @@ export class Engine {
     this.shards = buildShards(scene);
     this.craft = buildCraft(scene, this.w.sp);
     this.airships = buildAirships(scene, this.fonts);
-    this.slots = reserveAssetSlots(r, scene, this.w.gateMats);
+    this.slots = reserveAssetSlots(r, scene);
     try {
       this.post = buildPost(r, scene, cam, w, h);
     } catch (e) {
@@ -287,7 +287,7 @@ export class Engine {
     ride.catch((e) => e !== CANCELLED && console.warn('[city] warm-up', e));
     const slots = this.slots;
     textures
-      .then((t) => applyAssets(r, scene, this.w.uni, this.w.gateMats, slots, t, this.ck.ck, () => this.dead))
+      .then((t) => applyAssets(r, scene, this.w.uni, slots, t, this.ck.ck, () => this.dead))
       .then((res) => {
         this.loaded.push(...res.owned);
         this.env = res.env;
@@ -308,7 +308,6 @@ export class Engine {
     this.env?.dispose();
     this.env = null;
     if (this.slots) {
-      this.slots.white.dispose();
       this.slots.envStandIn?.dispose();
       this.slots.pmrem.dispose();
     }

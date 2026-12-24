@@ -1,5 +1,4 @@
 import * as T from 'three';
-import type { GateMats } from './monuments';
 import type { Uni } from './world';
 import { yieldToMain } from './yield';
 
@@ -13,20 +12,15 @@ type PmremInternals = {
 };
 
 /**
- * Texture and environment slots, filled with neutral stand-ins until the real assets arrive:
- * white 1x1 maps (colour x 1, roughness x 1) and a black environment of the exact size PMREM will
- * produce (adds nothing, like having none). Rendering is identical to "not loaded yet", but every
- * shader is already the final variant, so swapping the real assets in never recompiles mid-ride.
+ * The environment slot, filled with a neutral stand-in until the real one is baked: a black environment
+ * of the exact size PMREM will produce (adds nothing, like having none). Rendering is identical to "not
+ * loaded yet", but every shader is already the final variant, so swapping it in never recompiles mid-ride.
  */
-export type AssetSlots = { white: T.DataTexture; pmrem: T.PMREMGenerator; envStandIn: T.WebGLRenderTarget | null; filterMaterials: T.Material[] };
+export type AssetSlots = { pmrem: T.PMREMGenerator; envStandIn: T.WebGLRenderTarget | null; filterMaterials: T.Material[] };
 
 const ENV_SIZE = 256;
 
-export function reserveAssetSlots(renderer: T.WebGLRenderer, scene: T.Scene, G: GateMats): AssetSlots {
-  const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  white.needsUpdate = true;
-  for (const mt of [G.woodM, G.ochreL]) mt.map = white;
-  G.woodM.roughnessMap = white;
+export function reserveAssetSlots(renderer: T.WebGLRenderer, scene: T.Scene): AssetSlots {
   const pmrem = new T.PMREMGenerator(renderer);
   const p = pmrem as unknown as PmremInternals;
   let envStandIn: T.WebGLRenderTarget | null = null;
@@ -37,12 +31,12 @@ export function reserveAssetSlots(renderer: T.WebGLRenderer, scene: T.Scene, G: 
     scene.environment = envStandIn.texture;
     for (const m of [p._blurMaterial, p._ggxMaterial]) if (m) filterMaterials.push(m);
   }
-  return { white, pmrem, envStandIn, filterMaterials };
+  return { pmrem, envStandIn, filterMaterials };
 }
 
-export type CityTextures = { wn: T.Texture | null; dist: T.Texture | null; hw: T.Texture | null; hwr: T.Texture | null };
+export type CityTextures = { wn: T.Texture | null; dist: T.Texture | null };
 
-/** Start downloading the design's detail textures (road, facades, gate wood / stone). */
+/** Start downloading the design's detail textures (road, facades). */
 export function fetchTextures(maxAniso: number): Promise<CityTextures> {
   const tl = new T.TextureLoader();
   const tex = (u: string) =>
@@ -58,7 +52,7 @@ export function fetchTextures(maxAniso: number): Promise<CityTextures> {
         () => res(null),
       ),
     );
-  return Promise.all([tex('waternormals.jpg'), tex('disturb.jpg'), tex('hardwood2_diffuse.jpg'), tex('hardwood2_roughness.jpg')]).then(([wn, dist, hw, hwr]) => ({ wn, dist, hw, hwr }));
+  return Promise.all([tex('waternormals.jpg'), tex('disturb.jpg')]).then(([wn, dist]) => ({ wn, dist }));
 }
 
 /**
@@ -66,20 +60,9 @@ export function fetchTextures(maxAniso: number): Promise<CityTextures> {
  * city for the metal surfaces, as the design does. Uploads run one per task; the swaps reuse the
  * warmed-up shaders, so nothing recompiles. Returns every texture/target created, for disposal.
  */
-export async function applyAssets(renderer: T.WebGLRenderer, scene: T.Scene, uni: Uni, G: GateMats, slots: AssetSlots, texs: CityTextures, hideDuringBake: T.Object3D, isDead: () => boolean) {
-  const { wn, dist, hw, hwr } = texs;
-  const owned = [wn, dist, hw, hwr].filter((t): t is T.Texture => !!t);
-  const w2 = hw ? hw.clone() : null, d2 = dist ? dist.clone() : null;
-  if (w2) {
-    w2.needsUpdate = true;
-    w2.repeat.set(0.35, 0.35);
-    owned.push(w2);
-  }
-  if (d2) {
-    d2.needsUpdate = true;
-    d2.repeat.set(0.25, 0.25);
-    owned.push(d2);
-  }
+export async function applyAssets(renderer: T.WebGLRenderer, scene: T.Scene, uni: Uni, slots: AssetSlots, texs: CityTextures, hideDuringBake: T.Object3D, isDead: () => boolean) {
+  const { wn, dist } = texs;
+  const owned = [wn, dist].filter((t): t is T.Texture => !!t);
   const result: { owned: T.Texture[]; env: T.WebGLRenderTarget | null } = { owned, env: null };
   // Decode + upload one texture per task instead of all of them inside one frame.
   for (const t of owned) {
@@ -92,15 +75,6 @@ export async function applyAssets(renderer: T.WebGLRenderer, scene: T.Scene, uni
     uni.uTex.value = 1;
   }
   if (wn) uni.uWN.value = wn;
-  if (w2) {
-    G.woodM.map = w2;
-    if (hwr) G.woodM.roughnessMap = hwr;
-    G.woodM.color.multiplyScalar(1.6);
-  }
-  if (d2) {
-    G.ochreL.map = d2;
-    G.ochreL.color.multiplyScalar(1.5);
-  }
   await yieldToMain();
   if (isDead()) return result;
   try {
