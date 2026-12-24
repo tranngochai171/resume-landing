@@ -154,6 +154,15 @@ export const BootLoader = forwardRef<BootHandle, { onDone: () => void }>(functio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // SKIP ⏎: the key works from anywhere. A held-down key (Enter on Reboot) must not skip the replay.
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.repeat) skip(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
   if (!visible) return null;
 
   return (

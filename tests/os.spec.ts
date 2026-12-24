@@ -24,4 +24,11 @@ test.describe('TOPY.OS page', () => {
     await expect(heading).toHaveCSS('opacity', '1');
     await expect(heading).toHaveText('STACK');
   });
+
+  test('Enter skips the boot screen, as its button says', async ({ page }) => {
+    await page.goto('/os/', { waitUntil: 'commit' });
+    await expect(page.locator('.os-boot-log')).toContainText('OK', { timeout: 30_000 });
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.os-boot')).toHaveCount(0, { timeout: 1000 });
+  });
 });
