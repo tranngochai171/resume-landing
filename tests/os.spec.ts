@@ -173,4 +173,19 @@ test.describe('TOPY.OS page', () => {
     const names = (await lines.jsonValue() as string[]).map((line) => line.match(/[a-z]+( [a-z]+)*/)?.[0]);
     expect(names).toEqual(['mounting kernel modules', 'loading portfolio', 'decrypting work', 'verifying stripe', 'uplink', 'compositing neon shaders', 'render pipeline']);
   });
+
+  test('the section index on the right stays off the text', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'narrow screens have no section index');
+    await openOs(page);
+    for (const width of [1080, 1280, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const gap = await page.evaluate(() => {
+        const index = document.querySelector('.os-rail')!.getBoundingClientRect();
+        const text = document.querySelector('#ledger .os-wrap')!.getBoundingClientRect();
+        return index.width ? index.left - text.right : Infinity; // no width: it is hidden here
+      });
+      expect(gap, `room beside the text at ${width}px`).toBeGreaterThan(0);
+    }
+    await expect(page.locator('.os-rail')).toBeVisible();
+  });
 });
