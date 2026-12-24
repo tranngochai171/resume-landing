@@ -127,8 +127,8 @@ describe('the pavements', async () => {
   const everybody = (from: Row['mesh'][]) => {
     const all = new Map<string, { x: number; z: number; does: string }>(), clips = Object.keys(cast.about.clips);
     for (const { geometry: g } of from) {
-      const v = (g.attributes.iP as T.InterleavedBufferAttribute).data.array;
-      for (let i = 0; i < g.instanceCount * 12; i += 12) if (v[i]) all.set([v[i], v[i + 2], v[i + 6], v[i + 7]].join(), { x: v[i], z: v[i + 2], does: clips[v[i + 5] % 32] });
+      const { data: { array: v }, offset } = g.attributes.iP as T.InterleavedBufferAttribute;
+      for (let i = offset; i < offset + g.instanceCount * 12; i += 12) if (v[i]) all.set([v[i], v[i + 2], v[i + 6], v[i + 7]].join(), { x: v[i], z: v[i + 2], does: clips[v[i + 5] % 32] });
     }
     return Array.from(all.values());
   };
