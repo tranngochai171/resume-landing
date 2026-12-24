@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { JOBS, STACK, WORK } from '../components/cyber/resume';
 
 // Headless Chromium only keeps a WebGL context on SwiftShader. The city serves 2D on software
 // renderers, so the 3D tests pass ?city=force; the fallback tests also force, so that only the
@@ -154,6 +155,13 @@ test.describe('Neon City (3D)', () => {
     // Outline: one h1 (the name), then an h2 per sector file.
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     for (const f of FILES) expect(html).toContain(`<h2 class="city-sec-label">[ ${f.n} // `);
+  });
+
+  test('the files tell the same facts as /os, in the server HTML', async ({ request }) => {
+    const main = (await (await request.get('/')).text()).match(/<main[\s\S]*<\/main>/)![0];
+    const facts = [...WORK.flatMap((w) => [w.title, w.org, ...w.bullets]), ...JOBS.flatMap((j) => [j.org, j.did]), ...STACK.flatMap((g) => g.items)];
+    expect(facts.filter((f) => !main.includes(f.replace(/&/g, '&amp;').replace(/'/g, '&#x27;')))).toEqual([]);
+    expect(main).not.toMatch(/[\u2013\u2014]/); // plain dashes only
   });
 });
 

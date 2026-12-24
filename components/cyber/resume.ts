@@ -1,4 +1,4 @@
-// Every fact the OS page states, once: the sections and the terminal both read it, so they cannot disagree.
+// Every fact the site states, once: the city's files, the OS page and its terminal all read it, so they cannot disagree.
 // Sources: public/resume/Topy_Tran_Resume_2026_AI_Workflows.pdf and, for a few product descriptions, the texts this page had before.
 // Add nothing here that Topy did not write or confirm.
 
@@ -105,7 +105,7 @@ export const WORK: Work[] = [
 ];
 
 /** Keeps these words on one line. */
-const whole = (words: string) => words.replace(/ /g, '\u00a0');
+export const whole = (words: string) => words.replace(/ /g, '\u00a0');
 
 export const FACTS = [
   { k: 'BASED IN', v: `${whole('Ho Chi Minh City')}, Vietnam (GMT+7)` },
@@ -122,6 +122,13 @@ export const JOBS: { period: string; role: string; org: string; place: string; d
   { period: '2021 - 2022', role: 'Software Developer', org: 'RocketCart', place: 'Garden Grove (Remote)', accent: 'cyan', did: 'Founding engineer. Built a Korean grocery startup’s platform from the ground up: shop, checkout and warehouse tools behind free next-morning delivery in 5 California counties. Backed by co-founders of Coupang and Mercari.' },
   { period: '2021', role: 'Frontend Developer', org: 'Kodebaze', place: 'Copenhagen (Remote)', accent: 'cyan', did: 'Construction-management CMS for Aarsleff, with a drag-and-drop calendar for vehicles, employees and project timelines.' },
   { period: '2020 - 2021', role: 'Frontend Web Developer', org: 'CyberLogitec', place: 'Singapore (On-site)', accent: 'cyan', did: 'OPUS9, an award-winning digital freight broker: pricing, routing and delivery tracking, in daily contact with the US team.' },
+];
+
+/** The years of experience come first where these are shown; they follow the calendar (lib/experience.ts). */
+export const STATS: { n: number; plus?: Accent; label: string }[] = [
+  { n: JOBS.length, label: 'COMPANIES' },
+  { n: 10, plus: 'pink', label: 'PROJECTS SHIPPED' },
+  { n: 600, plus: 'cyan', label: 'TESTS WRITTEN' },
 ];
 
 export const STACK: { label: string; accent: Accent; items: string[] }[] = [

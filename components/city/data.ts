@@ -1,15 +1,19 @@
 // Shared, three-free data for the Neon City: used by the React shell and the engine.
 import { getYearsOfExperience, yearsInWords } from '../../lib/experience';
+import { JOBS, WORK } from '../cyber/resume';
 
 export type SectorId = 'about' | 'work' | 'ledger' | 'stack' | 'contact';
 
 export type Sector = { id: SectorId; n: string; t: string; z: number; c: string; sub: string; loc: string };
 
+/** 5 -> "FIVE" */
+const words = (n: number) => yearsInWords(n).toUpperCase();
+
 /** The five gates along the avenue. `z` is where each gate stands. */
 export const CPS: Sector[] = [
   { id: 'about', n: '01', t: 'ABOUT', z: -250, c: '#FF2D95', sub: 'SUBJECT PROFILE', loc: 'NGỌ MÔN · HUẾ' },
-  { id: 'work', n: '02', t: 'WORK', z: -750, c: '#00E5FF', sub: 'FOUR SHIPPED BUILDS', loc: 'CHÙA CẦU · HỘI AN' },
-  { id: 'ledger', n: '03', t: 'LEDGER', z: -1250, c: '#FF2D95', sub: `SEVEN ROLES · ${yearsInWords(getYearsOfExperience()).toUpperCase()} YEARS`, loc: 'KHUÊ VĂN CÁC · HÀ NỘI' },
+  { id: 'work', n: '02', t: 'WORK', z: -750, c: '#00E5FF', sub: `${words(WORK.length)} SHIPPED BUILDS`, loc: 'CHÙA CẦU · HỘI AN' },
+  { id: 'ledger', n: '03', t: 'LEDGER', z: -1250, c: '#FF2D95', sub: `${words(JOBS.length)} ROLES · ${words(getYearsOfExperience())} YEARS`, loc: 'KHUÊ VĂN CÁC · HÀ NỘI' },
   { id: 'stack', n: '04', t: 'STACK', z: -1750, c: '#00E5FF', sub: 'TOOLS OF THE TRADE', loc: 'CẦU RỒNG · ĐÀ NẴNG' },
   { id: 'contact', n: '05', t: 'CONTACT', z: -2250, c: '#FF2D95', sub: 'OPEN A CHANNEL', loc: 'CHỢ BẾN THÀNH · SÀI GÒN' },
 ];
@@ -23,8 +27,8 @@ export const SH: { p: [number, number, number]; k: ShardKind; t: string }[] = [
   { p: [0, 30, -600], k: 'FILE', t: `${getYearsOfExperience()}+ YEARS SHIPPING PRODUCTION WEB APPS` },
   { p: [5.5, 1.7, -1020], k: 'FILE', t: '600+ AUTOMATED TESTS WRITTEN' },
   { p: [-5.5, 1.7, -1420], k: 'TIP', t: 'HOLD SHIFT TO BOOST · THE DRAGON AWAITS AT GATE 04' },
-  { p: [0, 36, -1700], k: 'FILE', t: 'FINTECH · HEALTHTECH · AI RECRUITMENT' },
-  { p: [2.75, 1.7, -2020], k: 'FILE', t: '7 ROLES · 4 SHIPPED BUILDS' },
+  { p: [0, 36, -1700], k: 'FILE', t: 'FINTECH · HEALTHTECH · GOLF TECH · AI RECRUITMENT' },
+  { p: [2.75, 1.7, -2020], k: 'FILE', t: `${JOBS.length} ROLES · ${WORK.length} SHIPPED BUILDS` },
   { p: [0, 42, -2380], k: 'KEY', t: 'THE LAST SHARD FLOATS BEYOND THE MARKET' },
 ];
 
@@ -39,8 +43,6 @@ export const INTRO_LOG: [number, string, string][] = [
   [78, 'fueling bike TOPY-01', 'OK'],
   [92, 'all systems', 'NOMINAL'],
 ];
-
-export const EMAIL = 'tranngochai171@gmail.com';
 
 export type Phase = 'boot' | 'loading' | 'ready' | 'ride';
 
