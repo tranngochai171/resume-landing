@@ -2,6 +2,7 @@ import * as T from 'three';
 import { describe, expect, it } from 'vitest';
 import { homePath, racePath, type Path } from '../flight';
 import { laneLimit } from '../pure';
+import { kerbLane } from '../street/crowd';
 import { benThanh } from './benThanh';
 import { cauRong } from './cauRong';
 import { chuaCau } from './chuaCau';
@@ -97,9 +98,9 @@ describe.each([
     }
   });
 
-  it('lets the bike through', async () => {
+  it('lets the bike and the scooters along the kerb through', async () => {
     points(await gate, 0.8, (at) => {
-      if (at.y > 0.3 && at.y < 4 && Math.abs(at.x) < laneLimit(false, z + at.z) + 0.8) throw new Error(`in the way at ${at.toArray()}`);
+      if (at.y > 0.3 && at.y < 4 && Math.abs(at.x) < Math.max(laneLimit(false, z + at.z) + 0.8, kerbLane(z + at.z) + 0.45)) throw new Error(`in the way at ${at.toArray()}`);
     });
   });
 
