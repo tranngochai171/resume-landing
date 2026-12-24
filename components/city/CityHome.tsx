@@ -50,7 +50,7 @@ const STACK: [string, string[]][] = [
   ['TESTING', ['Vitest', 'Playwright', 'RTL']],
 ];
 
-const READY_KEYS: [string, string][] = [['W/↑', 'THROTTLE'], ['A D', 'STEER'], ['SHIFT', 'BOOST'], ['SCROLL', 'CRUISE'], ['V', 'FLY MODE'], ['M', 'LOFI']];
+const READY_KEYS: [string, string][] = [['W/↑', 'THROTTLE'], ['A D', 'STEER'], ['SHIFT', 'BOOST'], ['SCROLL', 'CRUISE'], ['V', 'FLY MODE'], ['G', 'RACE'], ['M', 'LOFI']];
 
 const OFF = '#6a6a86';
 
@@ -138,6 +138,8 @@ export function CityHome() {
   const act = (fn: (h: CityHandle) => void) => () => {
     if (eng.current) fn(eng.current);
   };
+  /** Pointer handlers that hold a race control down, whichever way the finger leaves it. */
+  const hold = (k: 'a' | 'd' | 'boost') => ({ onPointerDown: act((h) => h.press(k, true)), onPointerUp: act((h) => h.press(k, false)), onPointerLeave: act((h) => h.press(k, false)), onPointerCancel: act((h) => h.press(k, false)) });
   const skip = () => {
     if (eng.current) eng.current.skip();
     else skipQueued.current = true;
@@ -178,6 +180,7 @@ export function CityHome() {
 
       <div data-c="fx-speed" className="city-fx city-fx-speed" aria-hidden="true" />
       <div data-c="fx-fire" className="city-fx city-fx-fire" aria-hidden="true" />
+      <div data-c="fx-hit" className="city-fx city-fx-hit" aria-hidden="true" />
       <div className="city-fx city-vignette" aria-hidden="true" />
       <div data-c="fx-flash" className="city-fx city-fx-flash" aria-hidden="true">
         <span data-c="fx-msg" />
@@ -258,6 +261,9 @@ export function CityHome() {
                   <button type="button" className="city-ignite" onClick={act((h) => h.ignite(false))}>
                     IGNITE &amp; RIDE ▸ <span className="city-o6">[ENTER]</span>
                   </button>
+                  <button type="button" className="city-race-btn" onClick={act((h) => h.startRace())}>
+                    RACE THE DRAGON <span className="city-o6">[G]</span>
+                  </button>
                   <button type="button" className="city-tour" onClick={act((h) => h.ignite(true))}>
                     AUTOPILOT TOUR
                   </button>
@@ -265,6 +271,11 @@ export function CityHome() {
               ) : (
                 <button type="button" className="city-tour-m" onClick={act((h) => h.ignite(true))}>
                   START AUTOPILOT TOUR ▸
+                </button>
+              )}
+              {mobile && (
+                <button type="button" className="city-race-btn" onClick={act((h) => h.startRace())}>
+                  RACE THE DRAGON
                 </button>
               )}
               <a href={OS} className="city-classic">
@@ -295,7 +306,7 @@ export function CityHome() {
                     <span className="city-muted">TOPY.OS</span>
                   </span>
                   <span className="city-sep">|</span>
-                  <span className="city-sector">{sectorLabel}</span>
+                  <span className="city-sector">{s.race ? 'RACE THE DRAGON // FIRST TO CHỢ BẾN THÀNH' : sectorLabel}</span>
                 </>
               )}
               {showReopen && (
@@ -304,7 +315,17 @@ export function CityHome() {
                 </button>
               )}
             </div>
-            {!mobile && (
+            {s.race && !s.res && (
+              <div className="city-toggles">
+                <button type="button" className="city-tg city-tg--sfx" style={{ color: cols.sfx }} aria-pressed={s.sfx} onClick={act((h) => h.toggleSfx())}>
+                  ♪ {s.sfx ? 'SOUND ON' : 'SOUND OFF'} {!mobile && <span className="city-key">[M]</span>}
+                </button>
+                <button type="button" className="city-tg city-tg--quit" onClick={act((h) => h.quitRace())}>
+                  QUIT RACE {!mobile && <span className="city-key">[ESC]</span>}
+                </button>
+              </div>
+            )}
+            {!mobile && !s.race && (
               <div className="city-toggles">
                 <button type="button" className="city-tg city-tg--sfx" style={{ color: cols.sfx }} aria-pressed={s.sfx} onClick={act((h) => h.toggleSfx())}>
                   ♪ {s.sfx ? 'LOFI ON' : 'LOFI OFF'} <span className="city-key">[M]</span>
@@ -329,7 +350,7 @@ export function CityHome() {
                 </a>
               </div>
             )}
-            {mobile && (
+            {mobile && !s.race && (
               <div className="city-mhud">
                 <div className="city-mtoggles">
                   <button type="button" style={{ color: cols.sfx }} aria-pressed={s.sfx} onClick={act((h) => h.toggleSfx())}>
@@ -358,6 +379,9 @@ export function CityHome() {
                 </div>
                 <div className="city-mshards">
                   <span>{shardsText}</span>
+                  <button type="button" className="city-mrace" onClick={act((h) => h.startRace())}>
+                    RACE THE DRAGON ▸
+                  </button>
                   <a href={OS} className="city-m2d">
                     CLASSIC
                   </a>
@@ -388,18 +412,22 @@ export function CityHome() {
                   <span className="city-white">C</span> AUTOPILOT
                 </span>
                 <span>
+                  <span className="city-white">G</span> RACE
+                </span>
+                <span>
                   <span className="city-white">M</span> LOFI · <span className="city-white">N</span> ENGINE
                 </span>
               </div>
             )}
           </div>
 
-          {!mobile && (
+          {!mobile && !s.res && (
             <nav className="city-rail-wrap" aria-label="Sectors">
               <div className="city-rail">
+                {s.race && <div data-c="rail-dragon" className="city-rail-dot city-rail-dot--dragon" />}
                 <div data-c="rail-dot" className="city-rail-dot" />
                 {rail.map((r) => (
-                  <button type="button" key={r.id} title="Warp to sector" className="city-rail-item" style={{ color: r.col }} onClick={act((h) => h.warp(r.id))}>
+                  <button type="button" key={r.id} title="Warp to sector" className="city-rail-item" disabled={!!s.race} style={{ color: r.col }} onClick={act((h) => h.warp(r.id))}>
                     <span>{r.t}</span>
                     <span className="city-rail-n">{r.n}</span>
                     <span className="city-rail-bar" style={{ background: r.col }} />
@@ -409,7 +437,85 @@ export function CityHome() {
             </nav>
           )}
 
-          {!mobile && (
+          {s.race && !s.res && (
+            <div className="city-race">
+              <div className="city-race-top">
+                <div data-c="race-clock" className="city-race-clock">
+                  0:00.00
+                </div>
+                <div data-c="race-gap" className="city-race-gap" />
+                <div data-c="race-split" className="city-race-split" />
+              </div>
+              <div data-c="race-count" className="city-race-count" />
+              <div data-c="race-pop" className="city-race-pop" />
+              {s.race === 'count' && (
+                <p className="city-race-how">
+                  {mobile ? 'STEER ◀ ▶' : 'A D STEER · SHIFT BOOST'} · GREEN GATES REFILL YOUR BOOST
+                </p>
+              )}
+              {mobile && (
+                <div className="city-touch">
+                  <button type="button" aria-label="Steer left" {...hold('a')}>
+                    ◀
+                  </button>
+                  <button type="button" aria-label="Steer right" {...hold('d')}>
+                    ▶
+                  </button>
+                  <button type="button" className="city-touch-boost" {...hold('boost')}>
+                    BOOST
+                  </button>
+                </div>
+              )}
+              <div className="city-energy">
+                <span>BOOST</span>
+                <div className="city-energy-track">
+                  <div data-c="race-energy" className="city-energy-bar" />
+                </div>
+                {!mobile && <span className="city-muted">SHIFT</span>}
+              </div>
+            </div>
+          )}
+
+          {s.res && (
+            <section className="city-result" aria-label="Race result">
+              <div className="city-ready-card">
+                <div className={`city-result-tag ${s.res.won ? 'city-gold' : 'city-pink'}`}>{s.res.won ? 'YOU WIN // THE PEARL IS YOURS' : 'THE DRAGON WINS // IT KEEPS THE PEARL'}</div>
+                <div className="city-result-time">{s.res.time}</div>
+                <p className="city-ready-lead">
+                  {s.res.won
+                    ? `You beat the dragon to the market by ${s.res.gap} seconds.`
+                    : `The dragon beat you by ${s.res.gap} seconds. Green gates, close passes and dodged fire all refill your boost.`}
+                </p>
+                <dl className="city-result-stats">
+                  <div>
+                    <dt>{s.res.record ? 'NEW BEST' : 'BEST'}</dt>
+                    <dd className={s.res.record ? 'city-green' : undefined}>
+                      {s.res.best}
+                      {s.res.delta && <small>{s.res.delta}</small>}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>NEAR MISSES</dt>
+                    <dd>{s.res.near}</dd>
+                  </div>
+                  <div>
+                    <dt>HITS</dt>
+                    <dd>{s.res.hits}</dd>
+                  </div>
+                </dl>
+                <div className="city-ready-actions">
+                  <button type="button" className="city-race-btn" onClick={act((h) => h.startRace())}>
+                    RACE AGAIN ▸ {!mobile && <span className="city-o6">[G]</span>}
+                  </button>
+                  <button type="button" className="city-tour" onClick={act((h) => h.quitRace())}>
+                    FREE RIDE {!mobile && <span className="city-o6">[ESC]</span>}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {!mobile && !s.res && (
             <div className="city-speedo">
               <div className="city-speedo-label">VELOCITY</div>
               <div className="city-speedo-row">
@@ -424,7 +530,14 @@ export function CityHome() {
               <div data-c="hud-alt" className="city-speedo-alt">
                 ALT 001 M · Z 0150
               </div>
-              <div className="city-speedo-shards">{shardsText}</div>
+              {!s.race && (
+                <>
+                  <div className="city-speedo-shards">{shardsText}</div>
+                  <button type="button" className="city-tg city-tg--race" onClick={act((h) => h.startRace())}>
+                    RACE THE DRAGON <span className="city-key">[G]</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
 

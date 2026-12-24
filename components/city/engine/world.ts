@@ -4,6 +4,7 @@ import { mkRng } from './pure';
 import { canvasTex, radialTex, signTex, type Fonts } from './textures';
 import { buildGates, type GateBits } from './monuments';
 import { buildDragon, type Dragon } from './dragon';
+import { buildTrack, type Track } from './track';
 import type { Slice } from './yield';
 
 export type Uni = {
@@ -43,6 +44,8 @@ export type World = GateBits & {
   spBody: T.InstancedMesh;
   spLight: T.InstancedMesh;
   rain: T.LineSegments<T.BufferGeometry, T.ShaderMaterial>;
+  streaks: T.LineSegments<T.BufferGeometry, T.ShaderMaterial>;
+  track: Track;
 };
 
 type Blk = { x: number; z: number; w: number; d: number; h: number; s: number; tube?: boolean };
@@ -689,5 +692,33 @@ void main(){vec3 V=normalize(vW-cameraPosition);vec2 p=vW.xz;
   rain.frustumCulled = false;
   scene.add(rain);
 
-  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain };
+  // Streaks of light rushing past the bike at speed; they stand still in the street, the bike does the rushing.
+  const NL = 260, sr = mkRng(7), spos = new Float32Array(NL * 6), se = new Float32Array(NL * 2);
+  for (let i = 0; i < NL; i++) {
+    const a = sr() * Math.PI, r = 3.6 + 9 * sr();
+    spos.set([Math.cos(a) * r, 0.3 + Math.sin(a) * r * 0.85, sr() * 150, Math.cos(a) * r, 0.3 + Math.sin(a) * r * 0.85, 0], i * 6);
+    spos[i * 6 + 5] = spos[i * 6 + 2];
+    se[i * 2 + 1] = 1;
+  }
+  const sg = new T.BufferGeometry();
+  sg.setAttribute('position', new T.BufferAttribute(spos, 3));
+  sg.setAttribute('e', new T.BufferAttribute(se, 1));
+  const streaks = new T.LineSegments(
+    sg,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: { uCam: { value: new T.Vector3() }, uLen: { value: 0 }, uA: { value: 0 } },
+      vertexShader:
+        'attribute float e;uniform vec3 uCam;uniform float uLen;varying float vA;void main(){float d=mod(uCam.z-position.z,150.);vA=smoothstep(2.,16.,d)*smoothstep(150.,90.,d)*(1.-e);gl_Position=projectionMatrix*viewMatrix*vec4(uCam.x+position.x,uCam.y-1.35+position.y,uCam.z-d-e*uLen,1.);}',
+      fragmentShader: 'uniform float uA;varying float vA;void main(){gl_FragColor=vec4(vec3(.65,.9,1.)*vA*uA,1.);}',
+    }),
+  );
+  streaks.frustumCulled = false;
+  scene.add(streaks);
+  await slice();
+  const track = await buildTrack(scene, dragon.uni, fonts, slice);
+
+  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track };
 }

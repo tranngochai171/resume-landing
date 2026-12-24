@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Uni } from './world';
 import type { Slice } from './yield';
 import { BODY, DS, SPINE } from './flight';
+import { radialTex } from './textures';
 import { cap, ell, hair, sculpt, smax, smin, taper, type Lock, type P3, type Sdf } from './sculpt';
 
 /** Uniforms every dragon material shares by reference. */
@@ -20,7 +21,7 @@ export type DragonUni = {
   uLag: { value: T.Vector3 };
 };
 export type Leg = { upper: T.Group; fore: T.Group; foot: T.Group; sx: number; front: boolean; d: number };
-export type DragonModel = { g: T.Group; uni: DragonUni; head: T.Group; jaw: T.Group; eyes: T.Mesh[]; legs: Leg[] };
+export type DragonModel = { g: T.Group; uni: DragonUni; head: T.Group; jaw: T.Group; eyes: T.Mesh[]; legs: Leg[]; pearl: T.Group };
 
 /** Head units are this much larger in the world. */
 export const HEAD = 1.5;
@@ -38,7 +39,7 @@ void bend(vec3 b,vec3 n,out vec3 w,out vec3 wn,out vec3 tail){
 `;
 
 // Night-city light: violet sky, warm street below, pink neon on the left kerb and cyan on the right, plus its own fire.
-const LIT = `uniform vec3 fogColor;uniform float fogDensity;uniform float uFire;uniform vec3 uMouth;varying vec3 vW;varying vec3 vN;
+export const LIT = `uniform vec3 fogColor;uniform float fogDensity;uniform float uFire;uniform vec3 uMouth;varying vec3 vW;varying vec3 vN;
 vec3 env(vec3 r){float h=r.y;vec3 c=mix(vec3(.11,.045,.15),vec3(.02,.016,.05),smoothstep(0.,.6,h));
  float side=abs(r.x),band=exp(-abs(h-.06)*4.5);c+=(r.x<0.?vec3(1.15,.24,.66):vec3(.18,.86,1.15))*band*side*.85;
  float win=pow(abs(sin(atan(r.z,r.x)*13.)),6.)*smoothstep(-.05,.1,h)*smoothstep(.75,.2,h);c+=vec3(1.,.68,.38)*win*.34;
@@ -133,6 +134,12 @@ void main(){vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosit
  float rib=.5+.5*cos((vUv.x-.5)*30.*(1.-t*.55));a*=.62+.5*rib;
  vec3 c=lit(a,n,.3,.05,mix(.45,1.,smoothstep(0.,.25,t)))+a*pow(max(0.,dot(-v,vec3(.33,.78,.53))),2.)*.8+a*.12*(1.+2.*uFire);
  gl_FragColor=vec4(fog(c),1.);}`;
+
+// The pearl the dragon chases: mother-of-pearl colours that drift with the viewing angle, lit from inside.
+const PEARL_FS = LIT + `uniform float uTime;
+void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vW);float f=1.-max(0.,dot(n,v));
+ vec3 c=mix(vec3(.62,.55,.5),.42+.4*cos(6.283*(f*1.1+n.y*.3+vec3(0.,.33,.67)+uTime*.07)),.25+.5*f)*(.87+.25*n.y);
+ c+=env(reflect(-v,n))*.45+vec3(1.5)*pow(max(0.,dot(reflect(-v,n),vec3(.33,.78,.53))),50.)+vec3(1.,.62,.2)*pow(f,3.)*1.1+vec3(1.,.8,.5)*smoothstep(60.,140.,length(vW-cameraPosition));gl_FragColor=vec4(c,1.);}`;
 
 // The dragon's glow on the wet road right below it.
 const POOL_VS = BEND + 'varying vec3 vW;varying vec2 vUv;varying float vH;void main(){vUv=uv;vec3 n,t;bend(vec3(0.,0.,position.z),vec3(0.,1.,0.),vW,n,t);vH=vW.y;vW=vec3(vW.x+position.x,.07,vW.z);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}';
@@ -480,7 +487,26 @@ export async function buildDragonModel(scene: T.Scene, uni: Uni, slice: Slice): 
       upper.scale.setScalar(front ? 0.98 : 1.08);
       legs.push({ upper, fore, foot: ft, sx, front, d: front ? BODY * 0.165 : BODY * 0.59 });
     }
-  return { g, uni: du, head, jaw, eyes, legs };
+
+  // The flaming pearl it chases: flames stream back from it towards the dragon.
+  const pearl = new T.Group();
+  scene.add(pearl);
+  put(pearl, new T.SphereGeometry(1.15, 32, 24), mat(PLAIN_VS, PEARL_FS));
+  put(
+    pearl,
+    hair(
+      Array.from({ length: 46 }, (_, i): Lock => {
+        const a = i * 2.399, o = 0.35 + 0.75 * rand(i + 11), x = Math.cos(a), y = Math.sin(a), L = 2.6 + rand(i + 3) * 3.4;
+        return { pts: [[x * o, y * o, 0.45 - o * 0.5], [x * (o + 0.5), y * (o + 0.5), -L * 0.3], [x * (o + 0.45), y * (o + 0.5) + 0.2, -L * 0.65], [x * o * 0.4, y * o * 0.4 + 0.3, -L]], w: 0.2 + rand(i + 60) * 0.16 };
+      }),
+      8,
+    ),
+    mat(HAIR_RIGID_VS, HAIR_FS.replace('a*.13*(1.+2.*uFire)', 'a*1.15'), fire, DS2),
+  );
+  const halo = new T.Sprite(new T.SpriteMaterial({ map: radialTex(128, [[0, 'rgba(255,240,200,.85)'], [0.2, 'rgba(255,200,110,.4)'], [1, 'rgba(255,150,40,0)']]), color: new T.Color(0.6, 0.52, 0.42), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  halo.scale.set(10, 10, 1);
+  pearl.add(halo);
+  return { g, uni: du, head, jaw, eyes, legs, pearl };
 }
 
 export { girth };

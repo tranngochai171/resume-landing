@@ -38,6 +38,11 @@ export function buildShards(scene: T.Scene): Shards {
   return { list, got };
 }
 
+/** Shards can only be collected on a free ride, so a race hides them. */
+export function showShards(sh: Shards, on: boolean) {
+  sh.list.forEach((s, i) => (s.g.visible = s.bm.visible = on && !sh.got.has(i)));
+}
+
 /** Spin and bob the shards; a collected shard swells and fades out over 0.6s. */
 export function animShards(sh: Shards, dt: number, t: number) {
   sh.list.forEach((s, i) => {

@@ -6,7 +6,7 @@ export type { CityCallbacks, Fonts };
 
 export type CityHandle = Pick<
   Engine,
-  'dispose' | 'skip' | 'ignite' | 'toggleMode' | 'toggleAuto' | 'toggleCruise' | 'toggleEng' | 'toggleRain' | 'toggleSfx' | 'warp' | 'close' | 'reopen' | 'resume'
+  'dispose' | 'skip' | 'ignite' | 'toggleMode' | 'toggleAuto' | 'toggleCruise' | 'toggleEng' | 'toggleRain' | 'toggleSfx' | 'warp' | 'close' | 'reopen' | 'resume' | 'startRace' | 'quitRace' | 'press'
 >;
 
 /**

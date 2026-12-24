@@ -3,6 +3,24 @@ import { animShards } from './shards';
 import { placeCraft } from './craft';
 import { animAirships } from './airships';
 import { animDragon, sendDragon } from './dragon';
+import { animTrack } from './track';
+import type { Fire } from './world';
+
+/** Throws `n` sparks of the shared fire pool from `p` with velocity `v`, each a bit off by up to `spread`. */
+export function spray(F: Fire, n: number, p: T3, v: T3, spread: number, size: number, life: number) {
+  while (n-- > 0) {
+    const i = F.next, k = i * 3;
+    F.next = (F.next + 1) % F.n;
+    for (let a = 0; a < 3; a++) {
+      F.pos[k + a] = p[a] + (Math.random() - 0.5) * 0.6;
+      F.vel[k + a] = v[a] + (Math.random() - 0.5) * spread;
+    }
+    F.life[i] = 0;
+    F.max[i] = life * (0.7 + Math.random() * 0.6);
+    F.sz[i] = size * (0.6 + Math.random() * 0.8);
+  }
+}
+type T3 = [number, number, number];
 
 /** Per-frame life of the city: lens, rain, searchlights and airships, sky traffic, gate holograms, the dragon's fire, Bến Thành clocks. */
 export function animateWorld(e: Engine, dt: number, t: number) {
@@ -19,6 +37,11 @@ export function animateWorld(e: Engine, dt: number, t: number) {
   ru.uTime.value = t;
   ru.uCam.value.copy(c.position);
   ru.uSp.value = ride ? e.bike.v : 30;
+  const su = W.streaks.material.uniforms, rush = ride ? Math.max(0, Math.min(1, (e.bike.v - 70) / 65)) : 0;
+  su.uCam.value.copy(c.position);
+  su.uLen.value = 2 + rush * 9;
+  su.uA.value += (rush * 0.5 - su.uA.value) * Math.min(1, dt * 5);
+  W.streaks.visible = su.uA.value > 0.01;
 
   // Sky traffic wraps around the camera and climbs over the gates.
   const m = e.m4, cz = c.position.z;
@@ -55,12 +78,12 @@ export function animateWorld(e: Engine, dt: number, t: number) {
     g.scan.material.opacity = 0.3 + 0.12 * Math.sin(t * 1.2 + i);
   });
 
-  // The dragon breathes fire for 3.2s whenever it faces a camera within range (7s cooldown).
-  const D = W.dragon, F = W.fire, hp = D.mouth, DUR = 3.2, want = ride ? 'home' : 'sky';
-  if (D.mode !== want) sendDragon(D, want);
+  // The dragon breathes fire for 3.2s whenever it faces a camera within range (7s cooldown). In a race it spits fireballs instead.
+  const D = W.dragon, F = W.fire, hp = D.mouth, R = e.race, DUR = R ? 0.9 : 3.2, want = ride ? 'home' : 'sky';
+  if (!R && D.mode !== want) sendDragon(D, want);
   const to = e.v3.copy(c.position).sub(hp), dist = to.length();
   F.cd -= dt;
-  if (dist > 14 && dist < 150 && to.dot(D.dir) > dist * 0.6 && F.cd <= 0) {
+  if (!R && dist > 14 && dist < 150 && to.dot(D.dir) > dist * 0.6 && F.cd <= 0) {
     F.t = 0;
     F.cd = 7;
     e.audio.sfx('fire');
@@ -71,20 +94,11 @@ export function animateWorld(e: Engine, dt: number, t: number) {
   if (F.t < DUR) {
     let n = Math.floor(dt * 560 * (0.4 + on) + Math.random());
     while (n-- > 0) {
-      const i = F.next, k = i * 3;
-      F.next = (F.next + 1) % F.n;
-      F.pos[k] = hp.x + (Math.random() - 0.5) * 0.6;
-      F.pos[k + 1] = hp.y + (Math.random() - 0.5) * 0.6;
-      F.pos[k + 2] = hp.z;
       const sp = D.v + 34 + Math.random() * 20;
-      F.vel[k] = D.dir.x * sp + (Math.random() - 0.5) * 7;
-      F.vel[k + 1] = D.dir.y * sp + (Math.random() - 0.5) * 5;
-      F.vel[k + 2] = D.dir.z * sp + (Math.random() - 0.5) * 7;
-      F.life[i] = 0;
-      F.max[i] = 0.9 + Math.random() * 0.8;
-      F.sz[i] = 0.8 + Math.random() * 1.1;
+      spray(F, 1, [hp.x, hp.y, hp.z], [D.dir.x * sp, D.dir.y * sp, D.dir.z * sp], 7, 1.35, 1.3);
     }
   }
+  if (R) animTrack(W.track, R, dt, t, hp, F);
   let alive = false;
   for (let i = 0; i < F.n; i++) {
     if (F.life[i] >= 1) continue;

@@ -87,9 +87,10 @@ export function pathAt(path: Path, arr: Float32Array, s: number, out: Float32Arr
 
 /** Arc length at which a path that runs down the avenue first gets to `z`. */
 export function pathAtZ(path: Path, z: number) {
-  let i = 0;
+  let i = 1;
   while (i < path.n - 1 && path.p[i * 3 + 2] > z) i++;
-  return i * STEP;
+  const a = path.p[i * 3 - 1], b = path.p[i * 3 + 2];
+  return (i - 1 + Math.max(0, Math.min(1, (a - z) / (a - b)))) * STEP;
 }
 
 const tmpP = new Float32Array(SPINE * 3);
@@ -163,7 +164,7 @@ export function homePath(): Path {
   return makePath([...avenueTo(560, -1592), [0, 30, -1628], [1, 42, -1672], [2, 52, -1710]], loop);
 }
 
-/** Race: down the avenue to the market, then off into the sky. */
+/** Race: down the avenue to the market, then on over the rooftops, rising slowly so that a rider at the finish can watch it go. */
 export function racePath(): Path {
-  return makePath([...avenueTo(560, -2260), [4, 80, -2325], [10, 118, -2400], [4, 160, -2490], [-14, 200, -2600], [-10, 245, -2740], [10, 280, -2900], [0, 300, -3100]]);
+  return makePath([...avenueTo(560, -2260), [6, 66, -2360], [-9, 76, -2480], [8, 92, -2610], [-10, 112, -2750], [9, 138, -2900], [-8, 170, -3060], [6, 215, -3240], [0, 280, -3440], [0, 360, -3700]]);
 }

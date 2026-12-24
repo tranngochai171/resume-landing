@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { Uni } from './world';
 import type { Slice } from './yield';
 import { buildDragonModel, girth, HEAD, type DragonModel } from './dragonModel';
-import { DS, homePath, pathAt, poseSpine, racePath, skyPath, type Path } from './flight';
+import { DS, homePath, pathAt, pathAtZ, poseSpine, racePath, skyPath, type Path } from './flight';
 
 /** Where it flies: figure of eight above the ready screen, home over gate 04, or racing the rider. */
 export type Flight = 'sky' | 'home' | 'race';
@@ -20,24 +20,27 @@ export type Dragon = DragonModel & {
   dir: T.Vector3;
   /** How much the head is turned to the rider (0..1). */
   gaze: number;
-  /** Set by the race: speed to fly at. */
-  pace: number;
+  /** Set by the race: how far down the avenue it is, and where the rider holds the pearl once it is won. */
+  z: number;
+  won: T.Vector3 | null;
 };
 
 /** Distance along each path where the dragon starts; its whole body must already be on the path. */
 const START: Record<Flight, number> = { sky: 260, home: 190, race: 190 };
+/** The pearl keeps this far ahead of the neck. */
+const CHASE = 20;
 
 export async function buildDragon(scene: T.Scene, uni: Uni, slice: Slice): Promise<Dragon> {
   const m = await buildDragonModel(scene, uni, slice);
   const paths = { sky: skyPath(), home: homePath(), race: racePath() };
   await slice();
-  return { ...m, paths, mode: 'sky', s: START.sky, v: 28, wave: 0, step: 0, mouth: new T.Vector3(), dir: new T.Vector3(0, 0, 1), gaze: 0, pace: 0 };
+  return { ...m, paths, mode: 'sky', s: START.sky, v: 28, wave: 0, step: 0, mouth: new T.Vector3(), dir: new T.Vector3(0, 0, 1), gaze: 0, z: 0, won: null };
 }
 
-/** Puts the dragon on another path (hidden by a full-screen flash). `s` overrides where it starts. */
-export function sendDragon(D: Dragon, mode: Flight, s = START[mode]) {
+/** Puts the dragon on another path (hidden by a full-screen flash, or far from the rider). */
+export function sendDragon(D: Dragon, mode: Flight) {
   D.mode = mode;
-  D.s = s;
+  D.s = mode === 'race' ? pathAtZ(D.paths.race, D.z) : START[mode];
   D.v = mode === 'home' ? 95 : 28;
   D.gaze = 0;
 }
@@ -60,9 +63,15 @@ function frameAt(D: Dragon, d: number) {
 export function animDragon(D: Dragon, dt: number, t: number, cam: T.Vector3, fire: number, lift: number) {
   const path = D.paths[D.mode], onLoop = path.loopLen > 0 && D.s > path.loopAt - path.loopLen;
   // Glide and surge: nothing alive flies at one constant speed.
-  const cruise = D.mode === 'race' ? D.pace : D.mode === 'home' && !onLoop ? 95 : 31 + 7 * Math.sin(t * 0.55) + 3 * Math.sin(t * 1.3);
-  D.v += (cruise - D.v) * Math.min(1, dt * (D.mode === 'race' ? 6 : 1.2));
-  D.s += D.v * dt;
+  const cruise = D.mode === 'home' && !onLoop ? 95 : 31 + 7 * Math.sin(t * 0.55) + 3 * Math.sin(t * 1.3);
+  if (D.mode === 'race') {
+    const s = pathAtZ(path, D.z);
+    if (dt > 0) D.v += ((s - D.s) / dt - D.v) * Math.min(1, dt * 6);
+    D.s = s;
+  } else {
+    D.v += (cruise - D.v) * Math.min(1, dt * 1.2);
+    D.s += D.v * dt;
+  }
   D.wave += (1.5 + D.v * 0.045) * dt;
   D.step += (1.7 + D.v * 0.03) * dt;
   const fast = Math.min(1, Math.max(0, (D.v - 45) / 45));
@@ -103,6 +112,19 @@ export function animDragon(D: Dragon, dt: number, t: number, cam: T.Vector3, fir
   D.dir.set(0, -0.1, 1).transformDirection(head.matrixWorld);
   D.uni.uMouth.value.copy(D.mouth).addScaledVector(D.dir, 3);
   D.uni.uFire.value = fire;
+
+  // The pearl darts ahead of its snout, just out of reach, until the rider wins it.
+  const pearl = D.pearl;
+  if (D.won) {
+    pearl.position.lerp(D.won, Math.min(1, dt * 2.6));
+    pearl.rotation.set(1.45, 0, t * 0.6);
+  } else {
+    pathAt(path, path.p, D.s + CHASE + 1.6 * Math.sin(t * 1.9), ahead);
+    A.set(ahead[0], ahead[1] + lift + 0.7 * Math.sin(t * 2.6), ahead[2]);
+    pearl.position.copy(A);
+    pathAt(path, path.p, D.s + CHASE + 6, ahead);
+    pearl.lookAt(ahead[0], ahead[1] + lift, ahead[2]);
+  }
 
   // Legs swim in turn; at speed they fold back against the body.
   for (const l of D.legs) {

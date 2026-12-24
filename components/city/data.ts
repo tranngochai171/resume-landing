@@ -44,6 +44,21 @@ export const EMAIL = 'tranngochai171@gmail.com';
 
 export type Phase = 'boot' | 'loading' | 'ready' | 'ride';
 
+/** What the result card shows after a race. */
+export type RaceResult = {
+  won: boolean;
+  time: string;
+  best: string;
+  /** A new best time; the first finish counts too. */
+  record: boolean;
+  /** Seconds to the earlier best, signed; null on the first finish. */
+  delta: string | null;
+  /** Seconds between the bike and the dragon at the line. */
+  gap: string;
+  near: number;
+  hits: number;
+};
+
 /** UI state owned by the engine and mirrored into React for rendering. */
 export type CityState = {
   phase: Phase;
@@ -62,6 +77,9 @@ export type CityState = {
   shards: number;
   /** Intro log lines revealed so far. */
   logN: number;
+  /** The race against the dragon: on the line, under way, or showing its result. */
+  race: 'count' | 'run' | 'won' | 'lost' | null;
+  res: RaceResult | null;
 };
 
 export const INITIAL_STATE: CityState = {
@@ -79,4 +97,6 @@ export const INITIAL_STATE: CityState = {
   mobile: false,
   shards: 0,
   logN: 0,
+  race: null,
+  res: null,
 };
