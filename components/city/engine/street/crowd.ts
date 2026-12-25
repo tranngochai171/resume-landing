@@ -1,5 +1,7 @@
 import * as T from 'three';
+import { CPS } from '../../data';
 import { onSquare } from '../gates/plan';
+import { inHall, SELLERS } from '../gates/stalls';
 import type { Upload } from '../models';
 import { laneLimit, mkRng } from '../pure';
 import { vehicle } from '../track';
@@ -126,6 +128,13 @@ export async function buildCrowd(scene: T.Scene, uni: Uni, thing: T.ShaderMateri
         }
       }
     }
+  // Those who sell in the market hall.
+  const sellers = [-1, 1].flatMap((s) =>
+    SELLERS.map(({ who, does, stall, x, z }) => {
+      const [across, along] = inHall(s, stall, x, z);
+      return someone(who, does, [across, 0, CPS[4].z + along], (s * Math.PI) / 2);
+    }),
+  );
   await slice();
   const rows: Row[] = [];
   const put = (...w: Row[]) => {
@@ -196,7 +205,7 @@ void main(){vec2 q=vUv;q.x+=(vn(vec2(q.y*2.-uTime*.7,vK*50.))-.5)*.5*q.y;float n
   };
   /** Lets everybody out once they have arrived. */
   const fill = async (p: People, maxAniso: number, upload: Upload) => {
-    people = await crowd.fill(p, [...walkers, ...others], riders, maxAniso, upload);
+    people = await crowd.fill(p, [...walkers, ...others, ...sellers], riders, maxAniso, upload);
     return people.rows;
   };
   return { rows, traffic, fill };

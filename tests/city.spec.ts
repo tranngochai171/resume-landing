@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { INTRO_LOG } from '../components/city/data';
+import { JOBS, STACK, WORK } from '../components/cyber/resume';
 
 // Headless Chromium only keeps a WebGL context on SwiftShader. The city serves 2D on software
 // renderers, so the 3D tests pass ?city=force; the fallback tests also force, so that only the
@@ -24,6 +26,34 @@ function trackErrors(page: Page) {
   return errors;
 }
 
+/** Parts of the page that lie on each other, or closer than `gap` px to each other or than 12 px to the edge of the screen. */
+const clashes = (page: Page, parts: string[], gap = 0) =>
+  page.evaluate(
+    ([parts, gap]) => {
+      const rects = parts.map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const);
+      const out = rects.filter(([, r]) => r.left < 12 || r.top < 12 || r.right > innerWidth - 12 || r.bottom > innerHeight - 12).map(([s]) => `${s} at the edge of the screen`);
+      const near = (a: number, b: number) => a < b + gap - 0.5;
+      rects.forEach(([a, p], i) => rects.slice(i + 1).forEach(([b, q]) => {
+        if (near(p.left, q.right) && near(q.left, p.right) && near(p.top, q.bottom) && near(q.top, p.bottom)) out.push(`${a} on ${b}`);
+      }));
+      return out;
+    },
+    [parts, gap] as const,
+  );
+
+/** Labels that break into two lines. */
+const broken = (page: Page, labels: string) =>
+  page.locator(labels).evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const tops = Array.from(text.getClientRects(), (r) => r.top);
+        return Math.max(...tops) - Math.min(...tops) > 6;
+      })
+      .map((el) => el.textContent),
+  );
+
 /** The engine is running once the boot screen is gone (the loader itself is there from first paint). */
 async function waitForCity(page: Page) {
   await expect(page.locator('.city canvas')).toBeAttached({ timeout: 60_000 });
@@ -44,6 +74,43 @@ async function startRide(page: Page, mobile: boolean) {
   await expect(page.getByRole('link', { name: 'CLASSIC', exact: true })).toBeVisible();
 }
 
+/** Hides or shows the tab, as far as the page can tell. The city draws nothing while it is hidden. */
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
+/** At an autopilot stop with the file open nothing covers anything else, whatever the shape of the window. */
+async function checkStop(page: Page, mobile: boolean) {
+  const stop = page.locator('.city-hold'), was = page.viewportSize()!;
+  await expect(stop).toBeVisible({ timeout: 120_000 });
+  await stop.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  // The layout does not need the 3D picture, which takes SwiftShader up to a second per frame.
+  await setHidden(page, true);
+  const parts = ['.city-panel', '.city-hold button', ...(mobile ? ['.city-mtoggles', '.city-mrail'] : ['.city-top-left', '.city-toggles', '.city-rail', '.city-speedo'])];
+  for (const [width, height] of mobile ? [[360, 640], [844, 390], [412, 839]] : [[760, 500], [800, 450], [960, 1040], [1024, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    expect(await clashes(page, parts, 6), `${width}x${height}`).toEqual([]);
+    expect(await broken(page, '.city-hold button, .city-work-meta > :last-child, .city-toggles > *'), `${width}x${height}`).toEqual([]);
+    // The bike's own screen in the middle of the dashboard, as the camera sees it. A phone held upright has no room beside it.
+    const b = (await stop.boundingBox())!;
+    if (!mobile || width > height) expect(b.x > width / 2 + 0.17 * height || b.y + b.height < 0.73 * height, `CONTINUE RIDE on the dashboard at ${width}x${height}`).toBe(true);
+  }
+  // It comes in from below, not from the side.
+  const aside = await stop.evaluate((el) => {
+    const x = () => el.getBoundingClientRect().x;
+    el.style.animation = 'none';
+    const rest = x();
+    el.style.animation = '';
+    return x() - rest;
+  });
+  expect(Math.abs(aside)).toBeLessThan(1);
+  await page.setViewportSize(was);
+  await setHidden(page, false);
+}
+
 test.describe('Neon City (3D)', () => {
   test.setTimeout(240_000);
 
@@ -60,6 +127,7 @@ test.describe('Neon City (3D)', () => {
 
   test('every gate opens its file, and files close and reopen', async ({ page }, testInfo) => {
     const mobile = testInfo.project.name === 'mobile';
+    if (!mobile) await page.setViewportSize({ width: 800, height: 450 }); // affordable on SwiftShader, see the race below
     await startRide(page, mobile);
     if (!mobile) await page.keyboard.press('c'); // autopilot drives to each gate
     const panel = page.locator('[data-panel]');
@@ -70,9 +138,16 @@ test.describe('Neon City (3D)', () => {
       await expect(panel).toContainText(`FILE://${f.t}.dossier`, { timeout: 120_000 });
       await expect(panel).toBeVisible();
       await expect(panel).toContainText(f.text);
+      if (f.t === 'WORK') await checkStop(page, mobile);
     }
+    if (mobile) await page.setViewportSize({ width: 360, height: 640 });
+    expect(await broken(page, '.city-links a')).toEqual([]);
     await panel.getByRole('button', { name: /CLOSE/ }).click();
     await expect(panel).toBeHidden();
+    if (mobile) {
+      expect(await clashes(page, ['.city-reopen', '.city-mtoggles', '.city-mrail', '.city-mshards'], 4)).toEqual([]);
+      expect(await broken(page, '.city-mshards > *')).toEqual([]);
+    }
     await page.getByRole('button', { name: 'OPEN FILE' }).click();
     await expect(panel).toBeVisible();
     if (!mobile) {
@@ -85,6 +160,8 @@ test.describe('Neon City (3D)', () => {
     const errors = trackErrors(page);
     const mobile = testInfo.project.name === 'mobile';
     // A whole race is about 700 frames; a small window keeps that affordable on SwiftShader.
+    // Next to a second SwiftShader browser they still take three to four minutes.
+    test.setTimeout(420_000);
     if (!mobile) await page.setViewportSize({ width: 800, height: 450 });
     await page.goto(CITY);
     await page.getByRole('button', { name: /SKIP/ }).click({ timeout: 60_000 });
@@ -106,8 +183,22 @@ test.describe('Neon City (3D)', () => {
     if (mobile) await boost.dispatchEvent('pointerup');
     else await page.keyboard.up('Shift');
 
+    /** How far down the label at the top left stands, in windows of three widths. */
+    const labelAt = async () => {
+      await setHidden(page, true);
+      const at: number[] = [];
+      for (const width of [1440, 1024, 800]) {
+        await page.setViewportSize({ width, height: 450 });
+        at.push(Math.round((await page.locator('.city-sector').boundingBox())!.y));
+      }
+      await setHidden(page, false);
+      return at;
+    };
+    const label = mobile ? [] : await labelAt();
+
     const card = page.getByRole('region', { name: 'Race result' });
-    await expect(card).toBeVisible({ timeout: 150_000 });
+    await expect(card).toBeVisible({ timeout: 300_000 });
+    if (!mobile) expect(await labelAt(), 'the label stays where it is when the race ends').toEqual(label);
     await expect(card).toContainText(/YOU WIN|THE DRAGON WINS/);
     await expect(card).toContainText('NEW BEST');
     await expect(panel).toBeHidden(); // no sector file pops up over a race
@@ -147,6 +238,24 @@ test.describe('Neon City (3D)', () => {
     expect(await page.evaluate(() => Object.keys(window).filter((k) => k.startsWith('__cityEarlySkip')))).toEqual([]);
   });
 
+  test('the first paint says whose page this is, on every screen, before any script runs', async ({ page }) => {
+    await page.route('**/_next/static/chunks/**', (route) => route.abort());
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const loader = page.locator('.city-load');
+    await expect(loader.getByText('TRAN NGOC HAI')).toBeVisible();
+    await expect(loader.getByText('SENIOR FULLSTACK DEVELOPER')).toBeVisible();
+    await expect(loader.getByRole('link', { name: 'CLASSIC SITE' })).toHaveAttribute('href', '/os/');
+    // The boot log fills up during the flyover; even full, nothing may lie on anything else.
+    await page.locator('.city-load-log').evaluate((log, lines) => {
+      log.innerHTML = lines.map((l) => `<div>&gt; ${l} .... NOMINAL</div>`).join('');
+    }, INTRO_LOG.map((l) => l[1]));
+    for (const [width, height] of [[360, 640], [412, 839], [800, 450], [1024, 768], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const parts = ['.city-load-top .city-brand', '.city-load-ways', '.city-load-name', '.city-load-role', '.city-load-log', '.city-load-pctrow', '.city-load-track', '.city-load-status'];
+      expect(await clashes(page, parts), `${width}x${height}`).toEqual([]);
+    }
+  });
+
   test('panel content is in the server HTML for crawlers', async ({ request }) => {
     const html = await (await request.get('/')).text();
     for (const f of FILES) expect(html).toContain(f.text.replace("'", '&#x27;'));
@@ -154,6 +263,22 @@ test.describe('Neon City (3D)', () => {
     // Outline: one h1 (the name), then an h2 per sector file.
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     for (const f of FILES) expect(html).toContain(`<h2 class="city-sec-label">[ ${f.n} // `);
+  });
+
+  test('a shared link shows the name, the role and a real picture', async ({ page, request }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/Tran Ngoc Hai.*Senior Fullstack Developer/);
+    const picture = new URL((await page.locator('meta[property="og:image"]').getAttribute('content'))!).pathname;
+    expect(picture).toBe('/og-ride.jpg');
+    expect((await request.get(picture)).status()).toBe(200);
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /Tran Ngoc Hai, Senior Fullstack Developer/);
+  });
+
+  test('the files tell the same facts as /os, in the server HTML', async ({ request }) => {
+    const main = (await (await request.get('/')).text()).match(/<main[\s\S]*<\/main>/)![0];
+    const facts = [...WORK.flatMap((w) => [w.title, w.org, ...w.bullets]), ...JOBS.flatMap((j) => [j.org, j.did]), ...STACK.flatMap((g) => g.items)];
+    expect(facts.filter((f) => !main.includes(f.replace(/&/g, '&amp;').replace(/'/g, '&#x27;')))).toEqual([]);
+    expect(main).not.toMatch(/[\u2013\u2014]/); // plain dashes only
   });
 });
 
@@ -226,19 +351,13 @@ test.describe('Neon City start-up', () => {
         caf(id);
       };
     });
-    const setHidden = (hidden: boolean) =>
-      page.evaluate((h) => {
-        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
-        document.dispatchEvent(new Event('visibilitychange'));
-      }, hidden);
     await page.goto(CITY);
     await expect(page.locator('.city canvas')).toBeAttached({ timeout: 60_000 });
     const vp = page.viewportSize()!;
     const size = { width: vp.width - 40, height: vp.height - 40 };
     await page.setViewportSize(size); // resize while the city is being built
-    await setHidden(true); // tab away and back while it is being built
-    await setHidden(false);
+    await setHidden(page, true); // tab away and back while it is being built
+    await setHidden(page, false);
     await page.waitForTimeout(1000);
     await expect(page.locator('.city-boot')).toBeVisible(); // still starting: nothing went live early
     await page.evaluate(() => ((window as unknown as { __holdCompile: boolean }).__holdCompile = false));

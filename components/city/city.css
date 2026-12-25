@@ -89,10 +89,6 @@
   box-shadow: 0 0 8px #27e08a;
   animation: city-pulse 1.6s infinite;
 }
-.city-dot--fast {
-  box-shadow: 0 0 10px #27e08a;
-  animation-duration: 1.4s;
-}
 
 /* Scene + full-screen overlays */
 .city-host {
@@ -175,27 +171,7 @@
 .city-boot {
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
   background: #05030a;
-  font-family: var(--city-mono);
-  letter-spacing: 0.2em;
-}
-.city-boot-mark {
-  font-size: 13px;
-  color: #ff2d95;
-  text-shadow: 0 0 14px rgba(255, 45, 149, 0.8);
-}
-.city-boot-line {
-  font-size: 12px;
-  color: #7c7c98;
-}
-.city-caret {
-  animation: city-blink 1s steps(1) infinite;
-  color: #00e5ff;
 }
 /* Reduced-motion users get the 2D page; never flash the city boot screen or loader at them. */
 @media (prefers-reduced-motion: reduce) {
@@ -211,6 +187,7 @@
   inset: 0;
   pointer-events: none;
   font-family: var(--city-mono);
+  background: linear-gradient(to top, rgba(5, 3, 10, 0.85), transparent 55%);
 }
 .city-load-top {
   position: absolute;
@@ -224,13 +201,20 @@
   padding: 18px clamp(16px, 4vw, 40px);
   font-size: 11px;
   letter-spacing: 0.2em;
+  white-space: nowrap;
+  background: linear-gradient(to bottom, rgba(5, 3, 10, 0.75), transparent);
 }
 .city-brand {
   display: flex;
   gap: 10px;
   align-items: center;
 }
-.city-skip {
+.city-load-ways {
+  display: flex;
+  gap: 8px;
+}
+.city-skip,
+.city .city-load-classic {
   pointer-events: auto;
   background: rgba(5, 3, 10, 0.5);
   border: 1px solid rgba(0, 229, 255, 0.4);
@@ -238,40 +222,68 @@
   font-family: inherit;
   font-size: 11px;
   letter-spacing: 0.2em;
+  line-height: normal;
   padding: 8px 14px;
   border-radius: 2px;
+}
+.city .city-load-classic {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #c7c7da;
 }
 .city-skip:hover {
   background: rgba(0, 229, 255, 0.15);
 }
-.city-load-left {
+.city .city-load-classic:hover {
+  border-color: #fff;
+  color: #fff;
+}
+.city-load-foot {
   position: absolute;
   left: clamp(16px, 4vw, 40px);
+  right: clamp(16px, 4vw, 40px);
   bottom: clamp(20px, 5vh, 44px);
   display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px 32px;
+}
+.city-load-left {
+  display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 16px;
+  min-width: 0;
 }
-.city-load-tag {
-  font-size: 10.5px;
-  letter-spacing: 0.24em;
-  color: #ff2d95;
+.city-load-name {
+  font-family: var(--city-display);
+  font-weight: 700;
+  font-size: clamp(44px, min(6vw, 12vh), 84px);
+  line-height: 0.92;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 0 34px rgba(255, 45, 149, 0.45);
 }
+.city-load-role {
+  margin-top: 10px;
+  font-size: clamp(12.5px, 1.3vw, 17px);
+  letter-spacing: 0.08em;
+  color: #00e5ff;
+  text-shadow: 0 1px 6px #000;
+}
+/* A window on the last four lines, so that the name above it stays where it is. */
 .city-load-log {
+  height: 7.2em;
+  overflow: hidden;
   font-size: 11.5px;
   line-height: 1.8;
   color: #9a9ab4;
-  min-height: 120px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   text-shadow: 0 1px 6px #000;
 }
 .city-load-right {
-  position: absolute;
-  right: clamp(16px, 4vw, 40px);
-  bottom: clamp(20px, 5vh, 44px);
-  width: min(300px, 50vw);
+  flex: none;
+  width: min(300px, 32vw);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -308,7 +320,45 @@
 .city-load-status {
   font-size: 10.5px;
   letter-spacing: 0.22em;
-  color: #7c7c98;
+  color: #9a9ab4;
+}
+.city-load-status::after {
+  content: '_';
+  color: #00e5ff;
+  animation: city-blink 1s steps(1) infinite;
+}
+/* Phones: everything in one column (the engine, which knows a phone, is not there yet at first paint). */
+@media (pointer: coarse), (max-width: 759px) {
+  .city-load-place {
+    display: none;
+  }
+  .city-skip,
+  .city .city-load-classic {
+    letter-spacing: 0.12em;
+    padding: 8px 12px;
+  }
+  .city-load-log {
+    font-size: 11px;
+  }
+  .city-load-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .city-load-right {
+    width: auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+  .city-load-pctrow {
+    grid-area: 1 / 2;
+  }
+  .city-load-track {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+  .city-load-status {
+    grid-area: 1 / 1;
+  }
 }
 
 /* Ready card */
@@ -333,14 +383,16 @@
   pointer-events: auto;
   animation: city-rise-in 0.7s ease-out;
 }
-.city-ready-status {
-  font-family: var(--city-mono);
-  font-size: 11px;
-  letter-spacing: 0.3em;
-  color: #27e08a;
+.city-ready-who {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 14px;
+  font-weight: 600;
+  font-size: clamp(17px, 2vw, 26px);
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 0 18px #05030a, 0 1px 4px #05030a;
 }
 .city-ready-title {
   margin: 0;
@@ -351,7 +403,7 @@
   text-shadow: 0 0 34px rgba(255, 45, 149, 0.45);
 }
 .city--m .city-ready-title {
-  font-size: 30px;
+  font-size: min(30px, 7.8vw);
 }
 .city-ready-lead {
   margin: 0;
@@ -359,7 +411,8 @@
   font-size: clamp(15px, 1.6vw, 18px);
   line-height: 1.55;
   color: #c7c7da;
-  text-wrap: pretty;
+  text-shadow: 0 0 18px #05030a, 0 1px 4px #05030a;
+  text-wrap: balance;
 }
 .city-ready-actions {
   display: flex;
@@ -428,7 +481,7 @@
   font-family: var(--city-mono);
   font-size: 10.5px;
   letter-spacing: 0.14em;
-  color: #7c7c98;
+  color: #9a9ab4;
 }
 
 /* Ride HUD */
@@ -448,6 +501,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  /* As tall as with the switches in it, so that the label stays where it is when a race ends and they leave. */
+  min-height: 60px;
   padding: 14px clamp(12px, 3vw, 32px);
   font-size: 11px;
   letter-spacing: 0.18em;
@@ -523,7 +578,7 @@
   border-radius: 2px;
 }
 .city-key {
-  color: #55556e;
+  color: #9a9ab4;
 }
 /* One line on a laptop, whatever the sector is called: the key hints give way first, then the end of the name. */
 @media (min-width: 1200px) {
@@ -542,8 +597,24 @@
     margin: -10px 0;
   }
 }
-@media (min-width: 1200px) and (max-width: 1599px) {
+@media (max-width: 1599px) {
   .city-toggles--all .city-key {
+    display: none;
+  }
+}
+/* Below that the switches get a line of their own, and the file starts under it. */
+@media (max-width: 1199px) {
+  .city-toggles {
+    gap: 6px;
+  }
+  .city .city-tg,
+  .city .city-classic-hud {
+    letter-spacing: 0.1em;
+  }
+}
+/* The two switches of a race still fit beside the label without their key hints. */
+@media (max-width: 819px) {
+  .city-toggles .city-key {
     display: none;
   }
 }
@@ -610,7 +681,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  background: none;
+  background: rgba(5, 3, 10, 0.6);
   border: none;
   border-top: 2px solid;
   padding: 0;
@@ -625,18 +696,26 @@
 }
 .city-mshards {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  gap: 4px;
   font-size: 9.5px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
   color: #ffc53d;
-  text-shadow: 0 1px 6px #000;
+}
+/* The row hangs in front of lit stalls and windows, so each part has its own dark ground. */
+.city-mshards > * {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 7px;
+  background: rgba(5, 3, 10, 0.72);
+  border-radius: 2px;
 }
 .city .city-m2d {
   pointer-events: auto;
-  color: #9a9ab4;
-  padding: 4px 0 4px 8px;
+  color: #c7c7da;
 }
 
 /* Sector rail (desktop) */
@@ -655,9 +734,9 @@
   display: flex;
   flex-direction: column;
   gap: clamp(18px, 4vh, 34px);
-  padding: 12px 14px 12px 12px;
+  padding: 12px 12px 12px 8px;
   border-right: 1px solid rgba(0, 229, 255, 0.35);
-  background: linear-gradient(to left, rgba(5, 3, 10, 0.62), rgba(5, 3, 10, 0));
+  background: rgba(5, 3, 10, 0.72);
   border-radius: 3px 0 0 3px;
 }
 .city-rail-dot {
@@ -674,22 +753,21 @@
 .city-rail-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   justify-content: flex-end;
   background: none;
   border: none;
   padding: 0;
   font-family: var(--city-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
 }
 .city .city-rail-item:hover {
   color: #fff !important;
 }
 .city-rail-n {
   color: #fff;
-  opacity: 0.5;
+  opacity: 0.8;
 }
 .city-rail-bar {
   display: block;
@@ -710,7 +788,7 @@
 .city-speedo-label {
   font-size: 10px;
   letter-spacing: 0.24em;
-  color: #7c7c98;
+  color: #9a9ab4;
 }
 .city-speedo-row {
   display: flex;
@@ -743,7 +821,7 @@
 .city-speedo-alt {
   font-size: 10px;
   letter-spacing: 0.2em;
-  color: #7c7c98;
+  color: #9a9ab4;
 }
 .city-speedo-shards {
   font-size: 10px;
@@ -843,6 +921,7 @@
   padding: 7px 14px;
   transform: translateX(-50%);
   text-align: center;
+  text-wrap: balance;
   line-height: 1.6;
   font-size: 12px;
   font-weight: 700;
@@ -914,6 +993,7 @@
   background: linear-gradient(to top, rgba(5, 3, 10, 0.92) 20%, rgba(5, 3, 10, 0.55) 48%, transparent 66%);
 }
 .city-result-tag {
+  text-wrap: balance;
   padding: 5px 12px;
   background: rgba(5, 3, 10, 0.68);
   border-radius: 2px;
@@ -962,14 +1042,14 @@
 }
 .city-mrace {
   pointer-events: auto;
-  background: rgba(255, 170, 50, 0.12);
+  background: rgba(40, 24, 4, 0.72);
   border: 1px solid rgba(255, 197, 61, 0.55);
   color: #ffc53d;
   font-family: inherit;
   font-size: 9.5px;
   letter-spacing: 0.1em;
   min-height: 34px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: 2px;
 }
 .city-touch button {
@@ -1045,18 +1125,27 @@
 .city-reticle-l { left: -22px; }
 .city-reticle-r { right: -22px; }
 
-/* Autopilot stop */
+/* Autopilot stop: right under the file, but clear of the bike's screen, which reaches 17vh to the right of the middle. */
 .city-hold {
   position: absolute;
   z-index: 5;
-  left: 50%;
-  bottom: clamp(90px, 14vh, 140px);
-  transform: translateX(-50%);
+  right: clamp(16px, 50vw - 17vh - 183px, 140px);
+  bottom: 104px;
   pointer-events: auto;
   animation: city-rise-in 0.5s ease-out;
 }
 .city--m .city-hold {
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  width: max-content;
+  margin: 0 auto;
+}
+/* Held sideways, a phone has room for it beside the bike's screen, right under the file. */
+@media (orientation: landscape) {
+  .city--m .city-hold {
+    margin-right: 12px;
+  }
 }
 .city-hold button {
   font-family: var(--city-mono);
@@ -1066,7 +1155,7 @@
   color: #05030a;
   background: #00e5ff;
   border: none;
-  padding: 14px 24px;
+  padding: 14px 18px;
   border-radius: 2px;
   box-shadow: 0 0 30px rgba(0, 229, 255, 0.6);
 }
@@ -1075,8 +1164,8 @@
 .city-panel {
   position: absolute;
   top: 70px;
-  right: clamp(12px, 14vw, 140px);
-  width: min(440px, calc(100% - 24px));
+  right: 140px;
+  width: min(440px, calc(100% - 360px));
   max-height: calc(100vh - 230px);
   overflow-y: auto;
   overflow-x: hidden;
@@ -1092,13 +1181,20 @@
   -webkit-user-select: text;
   font-family: var(--city-mono);
 }
+@media (max-width: 1199px) {
+  .city-panel {
+    top: 86px;
+    max-height: calc(100vh - 246px);
+  }
+}
 .city--m .city-panel {
-  top: 150px;
+  top: 132px;
   right: 12px;
-  max-height: calc(100% - 166px);
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 148px);
 }
 .city--m.city--hold .city-panel {
-  max-height: calc(100% - 236px);
+  max-height: calc(100% - 212px);
 }
 .city-panel-head {
   position: sticky;
@@ -1150,6 +1246,11 @@
   font-size: 15.5px;
   line-height: 1.6;
   color: #c7c7da;
+  text-wrap: pretty;
+}
+/* Highlights with a hyphen, like 5-25, stay in one piece. */
+.city-copy span {
+  white-space: nowrap;
 }
 
 /* About */
@@ -1248,9 +1349,13 @@
 .city-work-meta {
   display: flex;
   justify-content: space-between;
+  gap: 10px;
   font-family: var(--city-mono);
   font-size: 10px;
   letter-spacing: 0.14em;
+}
+.city-work-meta > :last-child {
+  white-space: nowrap;
 }
 .city-work h3 {
   margin: 0;
@@ -1261,12 +1366,29 @@
 .city-work-role {
   font-family: var(--city-mono);
   font-size: 10.5px;
+  line-height: 1.6;
   color: #9a9ab4;
 }
 .city-work-bullets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 14px;
   line-height: 1.5;
   color: #c7c7da;
+  text-wrap: pretty;
+}
+.city-work-bullets li {
+  position: relative;
+  padding-left: 16px;
+}
+.city-work-bullets li + li {
+  margin-top: 4px;
+}
+.city-work-bullets li::before {
+  content: '▸';
+  position: absolute;
+  left: 0;
 }
 .city-work-tags {
   font-family: var(--city-mono);
@@ -1314,6 +1436,13 @@
   font-size: 14px;
   color: #9a9ab4;
 }
+.city-ledger-did {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #c7c7da;
+  text-wrap: pretty;
+}
 
 /* Stack */
 .city-stack-h {
@@ -1321,6 +1450,9 @@
   font-size: 10.5px;
   letter-spacing: 0.18em;
   margin-bottom: 8px;
+}
+.city-stack-how {
+  margin-bottom: 10px;
 }
 .city-chips {
   display: flex;
@@ -1364,7 +1496,7 @@
 .city-contact-title {
   margin: 0;
   font-weight: 700;
-  font-size: 40px;
+  font-size: min(40px, 9vw);
   line-height: 0.95;
   color: #fff;
   text-shadow: 0 0 26px rgba(0, 229, 255, 0.3);
@@ -1391,14 +1523,16 @@
   margin-top: 4px;
 }
 .city-links {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   font-family: var(--city-mono);
   font-size: 11px;
   letter-spacing: 0.12em;
 }
 .city .city-links a {
+  flex: 1 1 0;
+  min-width: max-content;
   padding: 12px 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 3px;

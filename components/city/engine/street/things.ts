@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { CPS } from '../../data';
+import { ROW } from '../gates/stalls';
 import type { Uni } from '../world';
 import { HAZE, STREET, type RGB } from './light';
 
@@ -94,10 +96,13 @@ export function twoMakes(fine: T.BufferGeometry, plain: T.BufferGeometry, m: T.M
   return [new Row(fine, m, copies, near, 0, false), new Row(plain, m, copies, reach, near), passed];
 }
 
+/** The lamps of the market hall, the one stretch of the avenue with a roof over it. */
+const HALL = `vec3 hall(vec3 p,vec3 n){return vec3(.4,.33,.26)*smoothstep(${((ROW.n * ROW.w) / 2 + 3).toFixed(1)},${((ROW.n * ROW.w) / 2).toFixed(1)},abs(p.z-(${(CPS[4].z + ROW.z).toFixed(1)})))*step(abs(p.x),${(ROW.x + ROW.d).toFixed(1)})*(max(0.,dot(n,normalize(vec3(-p.x,5.,0.))))*.75+.25);}`;
+
 /** Light on a surface at `w` facing `n`: `c` is its paint, `g` how much of the street it mirrors. */
-export const LIT = `${HAZE}${STREET}
+export const LIT = `${HAZE}${STREET}${HALL}
 vec3 lit(vec3 c,float g,vec3 w,vec3 n){vec3 v=normalize(cameraPosition-w);if(dot(n,v)<0.)n=-n;
- vec3 l=street(w,n),r=reflect(-v,n);c*=(.1+l*1.9)*mix(.42,1.,smoothstep(.25,1.1,w.y));
+ vec3 l=street(w,n)+hall(w,n),r=reflect(-v,n);c*=(.1+l*1.9)*mix(.42,1.,smoothstep(.25,1.1,w.y));
  // Paint and chrome mirror the bright side of the street.
  float f=mix(.04,1.,pow(1.-max(0.,dot(n,v)),4.))*g;return c+(glow(r.x<0.?0.:1.,w.z).rgb*smoothstep(-.3,.25,r.y)*smoothstep(.8,.1,r.y)+lamps(w,r)*.5+vec3(.05,.03,.08))*f*1.3;}`;
 

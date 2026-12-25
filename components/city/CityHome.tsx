@@ -2,9 +2,10 @@
 /* eslint-disable @next/next/no-img-element -- fixed-size dossier slots use plain <picture>/<img> with object-fit, like the 2D TOPY.OS page */
 
 import dynamic from 'next/dynamic';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Chakra_Petch, JetBrains_Mono } from 'next/font/google';
-import { CPS, EMAIL, INITIAL_STATE, INTRO_LOG, SH, type CityState } from './data';
+import { EMAIL, GATES, GITHUB, JOBS, LINKEDIN, RESUME, STACK, STATS, WORK, whole } from '@/components/cyber/resume';
+import { CPS, INITIAL_STATE, INTRO_LOG, SH, type CityState } from './data';
 import type { CityHandle } from './engine';
 import { pickView, probeWebGL } from './support';
 import { yearsInWords } from '@/lib/experience';
@@ -21,38 +22,11 @@ const FONTS = { display: chakra.style.fontFamily, mono: mono.style.fontFamily };
 // The 2D TOPY.OS page, loaded only when the city cannot run (no WebGL2, software GPU, reduced motion, errors).
 const CyberHome = dynamic(() => import('@/components/cyber/CyberHome').then((m) => m.CyberHome), { ssr: false });
 
-const RESUME = '/resume/Topy_Tran_Resume_2026_AI_Workflows.pdf';
 const OS = '/os/';
-
-const WORK = [
-  { slug: 'dalmore', cat: '01 · FINTECH · SEC', pink: true, status: '● SHIPPED', title: 'Dalmore Group', role: 'Frontend Dev · Adroit Technology · 2024–2026', bullets: ['3 interconnected portals (Investor, Issuer, Compliance) under Reg A, CF, D', 'KYC/AML via Persona, role-based access, audit trails', 'Stripe, Plaid, ACH & Wire across primary + secondary markets'], tags: 'React 18 · TypeScript · Vite · Tailwind · Radix · TanStack Query · Zustand' },
-  { slug: 'nestwell', cat: '02 · HEALTHTECH · 0→1', pink: false, status: '● LIVE', title: 'Nestwell', role: 'Software Dev · Insomnia Club · 2024–Present', bullets: ['Built from scratch: Next.js 14 App Router + tRPC + Supabase', 'Config-driven quiz engine, scoring, PDF reports, lab marketplace', '600+ Vitest tests, Playwright E2E, RLS across 16 tables'], tags: 'Next.js 14 · tRPC · Supabase · Stripe · Tailwind · Vitest · Playwright' },
-  { slug: 'zeligate', cat: '03 · AI · HR-TECH', pink: true, status: '● SHIPPED', title: 'Zeligate', role: 'Frontend Dev · Freelance · 2024–2025', bullets: ['AI candidate shortlisting + ranking with 60s highlight reels', 'ATS connectivity to 50+ platforms - Greenhouse, Workday, BambooHR', 'Timezone-aware scheduling that cut coordinator overhead'], tags: 'React · Next.js · TypeScript' },
-  { slug: 'trailer2you', cat: '04 · ECOMMERCE', pink: false, status: '● SHIPPED', title: 'Trailer2you', role: 'Fullstack Dev · Spritely Apps · 2022–2024', bullets: ['70% hands-on lead on customer + admin portals, bi-weekly releases', 'Stripe bookings, deposits, damage-protection add-ons', 'Mentored juniors and cut PR turnaround'], tags: 'React · Next.js · MUI · Node.js · Azure DevOps' },
-];
-
-const LEDGER = [
-  { when: '2024 - PRESENT', role: 'Software Developer', org: 'Insomnia Club · Pompano Beach (Remote)', pink: true },
-  { when: '2024 - FEB 2026', role: 'Frontend Developer', org: 'Adroit Technology Solutions · LA (Remote)', pink: true },
-  { when: '2024 - 2025', role: 'Frontend Developer', org: 'Zeligate · Gold Coast (Remote)', pink: true },
-  { when: '2022 - 2024', role: 'Fullstack Developer', org: 'Spritely Apps · Robina (Remote)', pink: true },
-  { when: '2021 - 2022', role: 'Software Developer', org: 'RocketCart · Garden Grove (Remote)', pink: false },
-  { when: '2021', role: 'Frontend Developer', org: 'Kodebaze · Copenhagen (Remote)', pink: false },
-  { when: '2020 - 2021', role: 'Frontend Web Developer', org: 'CyberLogitec · Singapore (On-site)', pink: false },
-];
-
-const STACK: [string, string[]][] = [
-  ['FRONTEND', ['React 18', 'Next.js', 'TypeScript', 'Tailwind', 'Shadcn/ui', 'Radix', 'MUI', 'Ant Design']],
-  ['BACKEND', ['NestJS', 'Node.js', 'tRPC', 'GraphQL', 'REST', 'Express']],
-  ['PAYMENTS', ['Stripe', 'Plaid', 'Persona KYC/AML', 'BoldSign']],
-  ['STATE', ['TanStack Query', 'Zustand', 'Jotai', 'Redux Toolkit', 'RHF', 'Zod']],
-  ['CLOUD', ['AWS', 'Supabase', 'Vercel', 'Azure DevOps', 'Docker']],
-  ['TESTING', ['Vitest', 'Playwright', 'RTL']],
-];
 
 const READY_KEYS: [string, string][] = [['W/↑', 'THROTTLE'], ['A D', 'STEER'], ['SHIFT', 'BOOST'], ['SCROLL', 'CRUISE'], ['V', 'FLY MODE'], ['G', 'RACE'], ['M', 'LOFI']];
 
-const OFF = '#6a6a86';
+const OFF = '#9a9ab4';
 
 /**
  * The loader (and its SKIP button) is server-rendered, so it can be tapped before React hydrates.
@@ -166,8 +140,8 @@ export function CityHome() {
     sfx: s.sfx ? '#FF2D95' : OFF,
     eng: s.eng ? '#00E5FF' : OFF,
     rain: s.rain ? '#7fb8ff' : OFF,
-    cruise: s.cruise ? '#ffc53d' : '#9a9ab4',
-    auto: autoOn ? '#27e08a' : '#9a9ab4',
+    cruise: s.cruise ? '#ffc53d' : OFF,
+    auto: autoOn ? '#27e08a' : OFF,
   };
   const rail = CPS.map((c) => ({ ...c, col: s.section === c.id ? c.c : OFF }));
   const rootCls = ['city', chakra.variable, mono.variable, mobile && 'city--m', s.hold && 'city--hold'].filter(Boolean).join(' ');
@@ -190,14 +164,7 @@ export function CityHome() {
         <span className="city-toast-body" />
       </div>
 
-      {ph === 'boot' && (
-        <div className="city-boot">
-          <div className="city-boot-mark">T// TOPY.OS</div>
-          <div className="city-boot-line">
-            INITIALIZING RENDER CORE<span className="city-caret">_</span>
-          </div>
-        </div>
-      )}
+      {ph === 'boot' && <div className="city-boot" />}
 
       {/* Server-rendered with the boot screen so it paints first (it is the LCP element). */}
       {(ph === 'boot' || ph === 'loading') && (
@@ -205,35 +172,50 @@ export function CityHome() {
           <div className="city-load-top">
             <span className="city-brand">
               <span className="city-t">T//</span>
-              <span className="city-muted">TOPY.OS - NEON CITY</span>
-            </span>
-            <button type="button" className="city-skip" onClick={skip}>
-              SKIP ▸▸
-            </button>
-          </div>
-          <div className="city-load-left">
-            <div className="city-load-tag">[ COLD BOOT // FLYOVER ]</div>
-            <div className="city-load-log" aria-live="polite">
-              {INTRO_LOG.slice(0, s.logN).map(([, line, st]) => (
-                <div key={line}>
-                  <span className="city-green">&gt;</span> {line} <span className="city-faint">....</span>{' '}
-                  <span className={st === 'OK' ? 'city-green' : 'city-cyan'}>{st}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="city-load-right">
-            <div className="city-load-pctrow">
-              <span data-c="ld-pct" className="city-load-pct">
-                00
+              <span className="city-muted">
+                TOPY.OS<span className="city-load-place"> - NEON CITY</span>
               </span>
-              <span className="city-load-pctsign">%</span>
+            </span>
+            <div className="city-load-ways">
+              <a href={OS} className="city-load-classic">
+                CLASSIC SITE
+              </a>
+              <button type="button" className="city-skip" onClick={skip}>
+                SKIP ▸▸
+              </button>
             </div>
-            <div className="city-load-track">
-              <div data-c="ld-bar" className="city-load-bar" />
+          </div>
+          <div className="city-load-foot">
+            <div className="city-load-left">
+              {/* Screen readers have it from the h1. */}
+              <div aria-hidden="true">
+                <div className="city-load-name">TRAN NGOC HAI</div>
+                <div className="city-load-role">
+                  SENIOR FULLSTACK DEVELOPER <span className="city-muted">{'// aka'}</span> <span className="city-pink">TOPY</span>
+                </div>
+              </div>
+              <div className="city-load-log" aria-live="polite">
+                {INTRO_LOG.slice(0, s.logN).map(([, line, st]) => (
+                  <div key={line}>
+                    <span className="city-green">&gt;</span> {line} <span className="city-faint">....</span>{' '}
+                    <span className={st === 'OK' ? 'city-green' : 'city-cyan'}>{st}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div data-c="ld-status" className="city-load-status">
-              RENDERING NEON CITY
+            <div className="city-load-right">
+              <div className="city-load-pctrow">
+                <span data-c="ld-pct" className="city-load-pct">
+                  00
+                </span>
+                <span className="city-load-pctsign">%</span>
+              </div>
+              <div className="city-load-track">
+                <div data-c="ld-bar" className="city-load-bar" />
+              </div>
+              <div data-c="ld-status" className="city-load-status">
+                INITIALIZING RENDER CORE
+              </div>
             </div>
           </div>
         </div>
@@ -242,9 +224,8 @@ export function CityHome() {
       {ph === 'ready' && (
         <div className="city-ready">
           <div className="city-ready-card">
-            <div className="city-ready-status">
-              <span className="city-dot city-dot--fast" />
-              SYSTEM READY // BIKE TOPY-01 FUELED
+            <div className="city-ready-who">
+              TRAN NGOC HAI <span className="city-cyan">SENIOR FULLSTACK DEVELOPER</span>
             </div>
             <h2 className="city-ready-title">
               RIDE THROUGH
@@ -252,8 +233,7 @@ export function CityHome() {
               {yearsInWords(years).toUpperCase()} YEARS OF SHIPPING
             </h2>
             <p className="city-ready-lead">
-              Tran Ngoc Hai - <span className="city-cyan">Senior Fullstack Developer</span>. Every neon gate on the avenue unlocks a file: about, work, ledger, stack, contact.
-              Eight data shards hide in the city - some only by air.
+              Every neon gate opens a file: about, work, ledger, stack, contact. Eight data shards hide in the city.
             </p>
             <div className="city-ready-actions">
               {!mobile ? (
@@ -377,15 +357,18 @@ export function CityHome() {
                     </button>
                   ))}
                 </div>
-                <div className="city-mshards">
-                  <span>{shardsText}</span>
-                  <button type="button" className="city-mrace" onClick={act((h) => h.startRace())}>
-                    RACE THE DRAGON ▸
-                  </button>
-                  <a href={OS} className="city-m2d">
-                    CLASSIC
-                  </a>
-                </div>
+                {/* An open file takes the place of this row. */}
+                {!sec && (
+                  <div className="city-mshards">
+                    <span>{shardsText}</span>
+                    <button type="button" className="city-mrace" onClick={act((h) => h.startRace())}>
+                      RACE THE DRAGON ▸
+                    </button>
+                    <a href={OS} className="city-m2d">
+                      CLASSIC
+                    </a>
+                  </div>
+                )}
               </div>
             )}
             {s.hints && !sec && !mobile && (
@@ -450,7 +433,7 @@ export function CityHome() {
               <div data-c="race-pop" className="city-race-pop" />
               {s.race === 'count' && (
                 <p className="city-race-how">
-                  {mobile ? 'STEER ◀ ▶' : 'A D STEER · SHIFT BOOST'} · GREEN GATES REFILL YOUR BOOST
+                  {mobile ? 'STEER ◀ ▶' : 'A D STEER · SHIFT BOOST'} · GREEN&nbsp;GATES REFILL YOUR BOOST
                 </p>
               )}
               {mobile && (
@@ -585,35 +568,23 @@ export function CityHome() {
               </div>
             </div>
             <p className="city-copy">
-              I build production web apps for <span className="city-cyan">FinTech</span>, <span className="city-cyan">HealthTech</span>, <span className="city-cyan">SaaS</span> and{' '}
-              <span className="city-cyan">eCommerce</span>. React / Next.js front, Node / NestJS back, deep Stripe.
+              I build production web and mobile apps across <span className="city-cyan">FinTech</span>, <span className="city-cyan">HealthTech</span>,{' '}
+              <span className="city-cyan">SaaS</span>, <span className="city-cyan">eCommerce</span> and <span className="city-cyan">sports-tech</span>. React / Next.js and Flutter up
+              front, Node / NestJS and Rails on the back, with deep Stripe payment work.
             </p>
             <p className="city-copy">
-              From SEC-regulated investment platforms to AI recruitment tools - I own delivery end-to-end on teams of <span className="city-pink">5–25</span>, ship on aggressive
-              timelines, and talk directly with C-suite.
+              I own delivery end to end on teams of <span className="city-pink">5-25</span>, ship on aggressive timelines, and work directly with C-suite.
             </p>
             <div className="city-stats">
-              <div>
-                <div className="city-stat-n">
-                  {years}
-                  <span className="city-pink">+</span>
+              {[{ n: years, plus: 'pink' as const, label: 'YEARS SHIPPING' }, ...STATS].map((st) => (
+                <div key={st.label}>
+                  <div className="city-stat-n">
+                    {st.n}
+                    {st.plus && <span className={`city-${st.plus}`}>+</span>}
+                  </div>
+                  <div className="city-stat-l">{st.label.split(' ')[0]}</div>
                 </div>
-                <div className="city-stat-l">YEARS</div>
-              </div>
-              <div>
-                <div className="city-stat-n">7</div>
-                <div className="city-stat-l">COMPANIES</div>
-              </div>
-              <div>
-                <div className="city-stat-n">4</div>
-                <div className="city-stat-l">BUILDS</div>
-              </div>
-              <div>
-                <div className="city-stat-n">
-                  600<span className="city-cyan">+</span>
-                </div>
-                <div className="city-stat-l">TESTS</div>
-              </div>
+              ))}
             </div>
             <div className="city-avail">
               <span className="city-dot" />
@@ -623,27 +594,28 @@ export function CityHome() {
 
           <div className="city-sec city-sec--16" hidden={sec !== 'work'}>
             <h2 className="city-sec-label">[ 02 // SELECTED WORK ]</h2>
-            {WORK.map((w) => (
+            {WORK.map((w, i) => (
               <article key={w.slug} className="city-work">
-                <picture>
-                  <source srcSet={`/images/work/${w.slug}-desktop.webp`} type="image/webp" />
-                  <img src={`/images/work/${w.slug}-desktop.jpg`} alt={`${w.title} screenshot`} width={700} height={525} loading="lazy" decoding="async" />
-                </picture>
+                <img src={`/images/work/${w.slug}-desktop.webp`} alt={`${w.title} screenshot`} width={700} height={525} loading="lazy" decoding="async" />
                 <div className="city-work-body">
                   <div className="city-work-meta">
-                    <span className={w.pink ? 'city-pink' : 'city-cyan'}>{w.cat}</span>
-                    <span className="city-green">{w.status}</span>
+                    <span className={`city-${w.accent}`}>
+                      {String(i + 1).padStart(2, '0')} · {w.field}
+                    </span>
+                    <span className="city-green">● {w.status}</span>
                   </div>
                   <h3>{w.title}</h3>
-                  <div className="city-work-role">{w.role}</div>
-                  <div className="city-work-bullets">
-                    {w.bullets.map((b, i) => (
-                      <Fragment key={b}>
-                        {i > 0 && <br />}▸ {b}
-                      </Fragment>
-                    ))}
+                  <div className="city-work-role">
+                    {w.role} · {w.org}
+                    <br />
+                    {w.where}
                   </div>
-                  <div className="city-work-tags">{w.tags}</div>
+                  <ul className="city-work-bullets">
+                    {w.bullets.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
+                  <div className="city-work-tags">{w.tags.map(whole).join('\u00a0· ')}</div>
                 </div>
               </article>
             ))}
@@ -652,12 +624,15 @@ export function CityHome() {
           <div className="city-sec city-sec--14" hidden={sec !== 'ledger'}>
             <h2 className="city-sec-label">[ 03 // LEDGER ]</h2>
             <div className="city-ledger">
-              {LEDGER.map((l) => (
-                <div key={l.when + l.org} className="city-ledger-item">
-                  <span className={`city-ledger-dot${l.pink ? '' : ' city-ledger-dot--c'}`} />
-                  <div className="city-ledger-when">{l.when}</div>
-                  <div className="city-ledger-role">{l.role}</div>
-                  <div className="city-ledger-org">{l.org}</div>
+              {JOBS.map((j) => (
+                <div key={j.org} className="city-ledger-item">
+                  <span className={`city-ledger-dot${j.accent === 'pink' ? '' : ' city-ledger-dot--c'}`} />
+                  <div className="city-ledger-when">{j.period}</div>
+                  <div className="city-ledger-role">{j.role}</div>
+                  <div className="city-ledger-org">
+                    {j.org} · {j.place}
+                  </div>
+                  <p className="city-ledger-did">{j.did}</p>
                 </div>
               ))}
             </div>
@@ -665,16 +640,29 @@ export function CityHome() {
 
           <div className="city-sec city-sec--16" hidden={sec !== 'stack'}>
             <h2 className="city-sec-label">[ 04 // STACK ]</h2>
-            {STACK.map(([group, items], i) => (
-              <div key={group}>
-                <div className={`city-stack-h ${i % 2 ? 'city-cyan' : 'city-pink'}`}>▌{group}</div>
+            {STACK.map((g) => (
+              <div key={g.label}>
+                <div className={`city-stack-h city-${g.accent}`}>▌{g.label}</div>
                 <div className="city-chips">
-                  {items.map((it) => (
+                  {g.items.map((it) => (
                     <span key={it}>{it}</span>
                   ))}
                 </div>
               </div>
             ))}
+            <div>
+              <div className="city-stack-h city-pink">▌AI WORKFLOW</div>
+              <p className="city-copy city-stack-how">
+                I code with AI agents every day, and I treat every output as a pull request from a junior. Each change passes these checks before it ships:
+              </p>
+              <div className="city-chips">
+                {GATES.map((g, i) => (
+                  <span key={g.name}>
+                    {i + 1} {g.name}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="city-sec city-sec--14" hidden={sec !== 'contact'}>
@@ -697,10 +685,10 @@ export function CityHome() {
               <div className="city-copy-email-v">{copied ? 'COPIED ✓' : EMAIL}</div>
             </button>
             <div className="city-links">
-              <a href="https://linkedin.com/in/topytran" target="_blank" rel="noopener noreferrer">
+              <a href={LINKEDIN} target="_blank" rel="noopener noreferrer">
                 LINKEDIN ↗
               </a>
-              <a href="https://github.com/tranngochai171" target="_blank" rel="noopener noreferrer">
+              <a href={GITHUB} target="_blank" rel="noopener noreferrer">
                 GITHUB ↗
               </a>
               <a href={RESUME} target="_blank" rel="noopener" className="city-links-resume">

@@ -7,7 +7,7 @@ import { BootLoader, type BootHandle } from './BootLoader';
 import { CyberTerminal } from './CyberTerminal';
 import { BreachSection, type BreachHandle } from './BreachSection';
 import { scramble } from './scramble';
-import { AI_TOOLS, EMAIL, FACTS, GATES, GITHUB, JOBS, LINKEDIN, RESUME, STACK, WORK } from './resume';
+import { AI_TOOLS, EMAIL, FACTS, GATES, GITHUB, JOBS, LINKEDIN, RESUME, STACK, STATS, WORK } from './resume';
 import { CAREER_START_YEAR } from '@/lib/experience';
 import { useYearsOfExperience } from '@/hooks/useYearsOfExperience';
 import './os.css';
@@ -17,13 +17,6 @@ const chakra = Chakra_Petch({ subsets: ['latin'], weight: ['400', '500', '600', 
 // Fallback is a metric-matched monospace (os.css), not next/font's scaled Arial: identical advance
 // widths mean nav, chips and buttons do not reflow when the webfont swaps in (layout shift).
 const cyberMono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '700'], variable: '--font-cyber-mono', display: 'swap', preload: false, adjustFontFallback: false, fallback: ['TOPY Mono Fallback', 'monospace'] });
-
-// Years shipping is prepended in render (it follows the current year).
-const STATS = [
-  { n: 7, suffix: '', label: 'COMPANIES' },
-  { n: 10, suffix: 'p', label: 'PROJECTS SHIPPED' },
-  { n: 600, suffix: 'c', label: 'TESTS WRITTEN' },
-];
 
 const RAIL = ['top', 'about', 'work', 'ledger', 'stack', 'workflow', 'terminal', 'breach', 'contact']
   .map((id, i) => ({ id, num: String(i).padStart(2, '0') }));
@@ -469,12 +462,11 @@ export function CyberHome() {
         {/* ---------- stats ---------- */}
         <section className="os-stats-wrap" id="stats">
           <div className="os-stats">
-            {[{ n: years, suffix: 'p', label: 'YEARS SHIPPING' }, ...STATS].map((s) => (
+            {[{ n: years, plus: 'pink' as const, label: 'YEARS SHIPPING' }, ...STATS].map((s) => (
               <div className="os-stat" data-reveal data-countup={s.n} key={s.label}>
                 <div className="os-stat-num">
                   <span data-countup-num>{s.n}</span>
-                  {s.suffix === 'p' && <span className="p">+</span>}
-                  {s.suffix === 'c' && <span className="c">+</span>}
+                  {s.plus && <span className={s.plus === 'pink' ? 'p' : 'c'}>+</span>}
                 </div>
                 <div className="os-stat-label">{s.label}</div>
               </div>

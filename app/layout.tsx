@@ -20,7 +20,7 @@ const structuredData = {
       image: `${SITE}/images/portrait/portrait-2026-720.jpg`,
       email: 'tranngochai171@gmail.com',
       sameAs: ['https://github.com/tranngochai171', 'https://linkedin.com/in/topytran'],
-      knowsAbout: ['FinTech', 'HealthTech', 'SaaS', 'eCommerce', 'React', 'Next.js', 'Node.js'],
+      knowsAbout: ['FinTech', 'HealthTech', 'SaaS', 'eCommerce', 'React', 'Next.js', 'Node.js', 'Flutter', 'Ruby on Rails'],
       address: {
         '@type': 'PostalAddress',
         addressLocality: 'Ho Chi Minh City',

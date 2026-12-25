@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { WORK } from '../../cyber/resume';
 import { CPS } from '../data';
 import { mkRng } from './pure';
 import type { Upload } from './models';
@@ -529,11 +530,11 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
   await slice();
   const fire: Fire = { n: NF, pos, vel: new Float32Array(NF * 3), life, max: new Float32Array(NF).fill(1), sz, next: 0, pts: firePts, light: fireLight, t: 99, cd: 0 };
 
-  // Project billboards on the approach to the WORK gate.
+  // The products on billboards, past the WORK gate.
   const wz = CPS[1].z;
-  [['DALMORE', '#FF2D95'], ['NESTWELL', '#00E5FF'], ['ZELIGATE', '#FF2D95'], ['TRAILER2YOU', '#00E5FF']].forEach((a, i) => {
+  WORK.forEach((w, i) => {
     const s = i % 2 ? 1 : -1;
-    addSign(a[0], a[1], false, 12, 3, s * 14.5, 11, wz - 70 - i * 75, 0);
+    addSign(w.title.toUpperCase(), w.accent === 'pink' ? '#FF2D95' : '#00E5FF', false, 12, 3, s * 14.5, 11, wz - 70 - i * 75, 0);
   });
   signs.build(scene, uni, fonts);
   glow.finish();

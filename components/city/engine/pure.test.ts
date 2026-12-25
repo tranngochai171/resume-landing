@@ -46,7 +46,7 @@ describe('intro loader', () => {
 
   it('switches status at 50% and 90%', () => {
     expect(introStatus(49)).toBe('RENDERING NEON CITY');
-    expect(introStatus(50)).toBe('DECRYPTING IDENTITY');
+    expect(introStatus(50)).toBe('DECRYPTING FILES');
     expect(introStatus(90)).toBe('READY TO RIDE');
   });
 

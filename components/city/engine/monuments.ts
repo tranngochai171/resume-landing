@@ -10,7 +10,7 @@ import { gateMaterials, type GateMaterials } from './gates/paint';
 import { canvasTex, type Fonts } from './textures';
 import type { Slice } from './yield';
 
-export type Gate = { g: T.Group; holo: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; scan: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; hy: number; /** Close enough to show in the wet road and in the mirrors. */ near: boolean };
+export type Gate = { g: T.Group; holo: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; hy: number; /** Close enough to show in the wet road and in the mirrors. */ near: boolean };
 export type ClockHands = { h: T.Object3D; m: T.Object3D };
 export type GateBits = { gates: Gate[]; clocks: ClockHands[] };
 
@@ -48,7 +48,7 @@ export async function buildGates(scene: T.Scene, fonts: Fonts, slice: Slice): Pr
       clocks.push({ h: hand(2.1, 0.42, 0.12), m: hand(3.2, 0.26, 0.2) });
     }
 
-    // Floating holo label and the scan line on the road in front of each gate.
+    // Floating holo label.
     const ht = canvasTex(1024, 256, (c) => {
       c.fillStyle = 'rgba(6,4,16,.55)';
       c.fillRect(0, 0, 1024, 256);
@@ -80,16 +80,8 @@ export async function buildGates(scene: T.Scene, fonts: Fonts, slice: Slice): Pr
     const holo = new T.Mesh(new T.PlaneGeometry(26, 6.5), new T.MeshBasicMaterial({ map: ht, transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }));
     holo.position.set(0, hy, 0);
     g.add(holo);
-    const isP = cp.c === '#FF2D95';
-    const scan = new T.Mesh(
-      new T.PlaneGeometry(22, 1.4),
-      new T.MeshBasicMaterial({ color: isP ? new T.Color(1.6, 0.25, 0.9) : new T.Color(0.2, 1.3, 1.6), transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }),
-    );
-    scan.rotation.x = -Math.PI / 2;
-    scan.position.set(0, 0.06, 6);
-    g.add(scan);
     scene.add(g);
-    gates.push({ g, holo, scan, hy, near: false });
+    gates.push({ g, holo, hy, near: false });
   }
   return { gates, clocks };
 }

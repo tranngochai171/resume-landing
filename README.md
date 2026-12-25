@@ -1,25 +1,86 @@
-# Resume Landing Page
+# TOPY.OS - Neon City
 
-Personal resume landing page. Dark theme, elegant, luxurious, unique.
+The portfolio of Tran Ngoc Hai (Topy), Senior Fullstack Developer in Ho Chi Minh City.
+It is a ride: you take a neon bike down a 3D Sài Gòn avenue at night, and every gate on the way opens a part of the résumé.
 
-## Concept
+**Live: [topy-tran.vercel.app](https://topy-tran.vercel.app)**
 
-Scroll-driven hero: MacBook opens → displays content → closes halfway as scroll progresses. Pure black void background with teal/cyan accent glow, Apple-keynote aesthetic.
+[![A neon bike rides down a Sài Gòn avenue at night towards the Ngọ Môn gate, below a dragon that breathes fire](public/og-ride.jpg)](https://topy-tran.vercel.app)
 
-## Structure
+## The pages
 
+| Address | What it is |
+| --- | --- |
+| `/` | The 3D ride. |
+| `/os` | The same résumé as a normal 2D page. `/` shows it too when the visitor asks for less motion or the device cannot draw the 3D city. |
+| `/elegant` | An earlier version of the site. |
+
+The five gates are real places in Vietnam:
+
+| Gate | Opens |
+| --- | --- |
+| Ngọ Môn, Huế | About |
+| Chùa Cầu, Hội An | Work |
+| Khuê Văn Các, Hà Nội | Ledger: roles and years |
+| Cầu Rồng, Đà Nẵng | Stack |
+| Chợ Bến Thành, Sài Gòn | Contact |
+
+The autopilot drives from gate to gate by itself.
+You can also steer, fly, look for eight hidden data shards, or race the dragon to Chợ Bến Thành.
+
+## How it is made
+
+- Next.js 14 and React 18 with TypeScript, exported as a static site and hosted on Vercel.
+- three.js draws the city, without a game engine.
+- The street, the gates, the bike and the dragon are built by code.
+  Only the people and the rider's arms start from openly licensed models.
+- The music and the engine sound are made in the browser while you ride.
+  There are no sound files.
+- The city lowers its own sharpness and leaves out reflections on slower devices.
+
+## Run it
+
+You need Node.js 22 or newer and [pnpm](https://pnpm.io).
+
+```bash
+pnpm install
+pnpm dev
 ```
-/assets
-  /images          Hero MacBook frames (closed / open / half-closed)
-  /videos          Veo-generated scroll clips
-/moodboard         Inspiration references
-/docs              Design decisions, prompts, copy
+
+Then open <http://localhost:3000>.
+Add `?city=off` to see the 2D page, or `?city=force` to see the city on a computer without a graphics card.
+
+The contact form works without any setup: it opens the visitor's mail app.
+To let it send by itself, see `.env.example`.
+
+## Check it
+
+```bash
+pnpm lint
+pnpm test
+pnpm exec playwright install chromium
+pnpm exec playwright test
+pnpm build
 ```
 
-## Stack
+- `pnpm test` runs the unit tests.
+- `playwright test` opens the site in a real browser, on a desktop and on a phone screen.
+  It starts the site on port 3000 if it is not running yet.
+- `pnpm build` writes the finished site to `out/`.
 
-TBD — candidate: Next.js + Tailwind + GSAP ScrollTrigger + Framer Motion
+## Where things are
 
-## Status
+| Folder | What is in it |
+| --- | --- |
+| `app/` | The pages and what they show when a link is shared. |
+| `components/city/` | The homepage: buttons and files in `CityHome.tsx`, the 3D city in `engine/`. |
+| `components/cyber/` | The `/os` page, and `resume.ts` with the facts that both pages show. |
+| `components/home/`, `components/sections/` | The `/elegant` page. |
+| `public/models/` | The packed people and hands. `pnpm build:people` makes them again from their sources. |
+| `tests/` | The browser tests. Unit tests sit next to the code they check. |
+| `patches/` | A small fix for Next.js 14, so that builds do not fail at random on Google Fonts. It can go with Next.js 16.4.3 or later. |
 
-Pre-design. Collecting mood board + hero assets.
+## Credits
+
+The people come from the Microsoft Rocketbox avatar library (MIT) and the hands from the Godot XR Tools (CC0).
+The full notes are in [`public/models/LICENSES.md`](public/models/LICENSES.md).

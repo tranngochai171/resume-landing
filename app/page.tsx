@@ -7,7 +7,7 @@ const TITLE = 'TOPY.OS Neon City | Tran Ngoc Hai · Senior Fullstack Developer';
 const DESCRIPTION =
   'A 3D neon-city portfolio: ride through the work of Tran Ngoc Hai (Topy), Senior Fullstack Developer in FinTech, HealthTech, SaaS, eCommerce and sports-tech.';
 const SOCIAL = `Ride a 3D neon Sài Gòn through ${getYearsOfExperience()}+ years of shipping · FinTech · HealthTech · SaaS · eCommerce · sports-tech.`;
-const IMAGE = { url: '/og-city.jpg', width: 1200, height: 630, alt: 'Riding a neon hover-bike toward the TOPY TRAN billboard down a 3D Sài Gòn avenue' };
+const IMAGE = { url: '/og-ride.jpg', width: 1200, height: 630, alt: 'Tran Ngoc Hai, Senior Fullstack Developer: a neon bike rides down a 3D Sài Gòn avenue at night, towards the Ngọ Môn gate and a dragon that breathes fire' };
 
 export const metadata: Metadata = {
   title: TITLE,
