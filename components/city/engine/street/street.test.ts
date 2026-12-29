@@ -4,6 +4,7 @@ import * as T from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CPS } from '../../data';
 import { fetchArms } from '../arms';
+import { fetchCarving } from '../gates/khueVanCac';
 import { isLamp, nearGate, onSquare, OPEN } from '../gates/plan';
 import { inHall, SELLERS } from '../gates/stalls';
 import { readModel } from '../models';
@@ -101,18 +102,19 @@ describe('the models', () => {
       vi.stubGlobal('fetch', async (url: string) => fn(url));
       vi.stubGlobal('createImageBitmap', async () => ({}));
       vi.spyOn(console, 'warn').mockImplementation(() => {});
-      return Promise.all([fetchPeople(), fetchArms()]);
+      return Promise.all([fetchPeople(), fetchArms(), fetchCarving()]);
     };
     afterEach(() => (vi.unstubAllGlobals(), vi.restoreAllMocks()));
 
     it('arrive in one piece', async () => {
-      const [people, arms] = await answer((url) => new Response(readFileSync(`public${url}`)));
+      const [people, arms, carving] = await answer((url) => new Response(readFileSync(`public${url}`)));
       expect(people!.cast.about).toEqual(cast.about);
       expect(arms!.model.about.sleeves).toBeGreaterThan(0);
+      expect(carving!.model.about.size).toHaveLength(3);
     });
 
     it.each([['missing', '', 404], ['broken', '<html>', 200]])('are done without when %s', async (_, body, status) => {
-      expect(await answer(() => new Response(body, { status }))).toEqual([null, null]);
+      expect(await answer(() => new Response(body, { status }))).toEqual([null, null, null]);
     });
   });
 });

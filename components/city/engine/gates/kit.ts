@@ -14,6 +14,9 @@ export type Hole = [x: number, w: number, h: number, rise: number, open?: number
 /** A surface over u, v in 0..1: position and texture place (x, y, z, s, t). */
 type Surface = (u: number, v: number) => number[];
 type Sheet = { nu: number; nv: number; f: Surface; m: T.Matrix4; tint: V3 };
+/** A shape made elsewhere: places, directions and texture places of its corners, and its triangles. */
+export type Shape = { position: ArrayLike<number>; normal: ArrayLike<number>; uv: ArrayLike<number>; index: ArrayLike<number> };
+type Ready = { shape: Shape; m: T.Matrix4; tint: V3 };
 
 /** Texture places are given in world units; a material says how many of them one repeat of its picture covers. */
 const sizeOf = (mt: T.Material) => (mt.userData.size as number | undefined) ?? 1;
@@ -32,7 +35,7 @@ export class Kit {
   tint: V3 = [1, 1, 1];
   private lamps: Lamp[] = [];
   private m = new T.Matrix4();
-  private all = new Map<T.Material, Sheet[]>();
+  private all = new Map<T.Material, (Sheet | Ready)[]>();
 
   /** Runs `fn` with everything it adds moved to x, y, z, turned about the upright axis and, if asked, mirrored left to right. */
   put(x: number, y: number, z: number, turn: number, fn: () => void, mirror = false) {
@@ -65,7 +68,16 @@ export class Kit {
 
   /** A curved surface of nu x nv cells, facing along du x dv. It is only worked out in `build`, once every lamp hangs. */
   sheet(mt: T.Material, nu: number, nv: number, f: Surface) {
-    const one = { nu, nv, f, m: this.m, tint: this.tint }, s = this.all.get(mt);
+    this.add(mt, { nu, nv, f, m: this.m, tint: this.tint });
+  }
+
+  /** A shape made elsewhere, standing where the kit is. */
+  model(mt: T.Material, shape: Shape) {
+    this.add(mt, { shape, m: this.m, tint: this.tint });
+  }
+
+  private add(mt: T.Material, one: Sheet | Ready) {
+    const s = this.all.get(mt);
     if (s) s.push(one);
     else this.all.set(mt, [one]);
   }
@@ -220,27 +232,34 @@ export class Kit {
   async build(parent: T.Object3D, slice: Slice) {
     for (const [mt, sheets] of Array.from(this.all)) {
       let corners = 0, sides = 0;
-      for (const { nu, nv } of sheets) {
-        corners += (nu + 1) * (nv + 1);
-        sides += nu * nv * 6;
+      for (const s of sheets) {
+        corners += 'shape' in s ? s.shape.position.length / 3 : (s.nu + 1) * (s.nv + 1);
+        sides += 'shape' in s ? s.shape.index.length : s.nu * s.nv * 6;
       }
       const g = new T.BufferGeometry(), p = new Float32Array(corners * 3), n = new Float32Array(corners * 3), c = new Float32Array(corners * 3), uv = new Float32Array(corners * 2), ix = corners > 65535 ? new Uint32Array(sides) : new Uint16Array(sides);
       const lit = !(mt instanceof T.MeshBasicMaterial), size = sizeOf(mt);
       let k = 0, i = 0;
       for (const s of sheets) {
-        const end = k + (s.nu + 1) * (s.nv + 1);
-        this.lay(s, size, p, n, uv, k);
+        const end = k + ('shape' in s ? s.shape.position.length / 3 : (s.nu + 1) * (s.nv + 1)), turned = s.m.determinant() < 0;
+        if ('shape' in s) this.stand(s, p, n, uv, k);
+        else this.lay(s, size, p, n, uv, k);
         for (let o = k * 3; o < end * 3; o += 3) c.set(s.tint, o);
         if (lit) this.shine(p, n, c, k * 3, end * 3);
-        const W = s.nu + 1, [b, d] = s.m.determinant() < 0 ? [W, 1] : [1, W];
-        for (let y = 0; y < s.nv; y++)
-          for (let x = 0; x < s.nu; x++, i += 6) {
-            const o = k + y * W + x;
-            ix[i] = ix[i + 3] = o;
-            ix[i + 1] = o + b;
-            ix[i + 2] = ix[i + 4] = o + W + 1;
-            ix[i + 5] = o + d;
-          }
+        if ('shape' in s) {
+          // Seen in a mirror, a triangle goes round the other way.
+          const { index } = s.shape, [b, d] = turned ? [2, 1] : [1, 2];
+          for (let j = 0; j < index.length; j += 3, i += 3) [ix[i], ix[i + 1], ix[i + 2]] = [k + index[j], k + index[j + b], k + index[j + d]];
+        } else {
+          const W = s.nu + 1, [b, d] = turned ? [W, 1] : [1, W];
+          for (let y = 0; y < s.nv; y++)
+            for (let x = 0; x < s.nu; x++, i += 6) {
+              const o = k + y * W + x;
+              ix[i] = ix[i + 3] = o;
+              ix[i + 1] = o + b;
+              ix[i + 2] = ix[i + 4] = o + W + 1;
+              ix[i + 5] = o + d;
+            }
+        }
         k = end;
         await slice();
       }
@@ -252,6 +271,17 @@ export class Kit {
       parent.add(new T.Mesh(g, mt));
     }
     this.all.clear();
+  }
+
+  /** Writes the corners of a shape made elsewhere, from corner `at` on. */
+  private stand({ shape, m: { elements: e } }: Ready, p: Float32Array, n: Float32Array, uv: Float32Array, at: number) {
+    const { position: q, normal: d } = shape;
+    for (let i = 0, o = at * 3; i < q.length; i += 3, o += 3)
+      for (let c = 0; c < 3; c++) {
+        p[o + c] = e[c] * q[i] + e[4 + c] * q[i + 1] + e[8 + c] * q[i + 2] + e[12 + c];
+        n[o + c] = e[c] * d[i] + e[4 + c] * d[i + 1] + e[8 + c] * d[i + 2];
+      }
+    uv.set(shape.uv, at * 2);
   }
 
   /** Writes the corners of one surface, from corner `at` on: place, direction, texture place. */

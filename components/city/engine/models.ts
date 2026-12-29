@@ -6,7 +6,7 @@ type Numbers = Uint8Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint16Array<Ar
 /** A description, and the lists of numbers that belong to it, by name. */
 export type Model<About> = { about: About; list: <A extends Numbers>(C: new (n: number) => A, name: string) => A };
 
-// Everything in public/models is made by scripts/people.
+// Everything in public/models is made by scripts/people and scripts/pillar.
 const get = (name: string) => fetch(`/models/${name}`).then((r) => (r.ok ? r : Promise.reject(new Error(`${name} ${r.status}`))));
 export const fetchPicture = (name: string, how: ImageBitmapOptions = {}) => get(name).then((r) => r.blob()).then((b) => createImageBitmap(b, how));
 export const fetchModel = <About>(name: string) => get(name).then((r) => new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).then((bin) => readModel<About>(bin));

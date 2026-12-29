@@ -1,12 +1,14 @@
+import * as T from 'three';
+import { fetchModel, fetchPicture, type Model } from '../models';
 import { HORN, SUN } from './carvings';
-import type { Kit, V3 } from './kit';
-import { specks, type GateMaterials } from './paint';
+import type { Kit, Shape, V3 } from './kit';
+import { painted, specks, type GateMaterials } from './paint';
 import { lantern, tree } from './props';
 
 type Piece = [number, number, number, number];
 
 /** Pieces of the gate's own picture, [s, t, width, height] from the lower left corner. */
-const RELIEF: Piece = [0, 0, 0.125, 1], FRIEZE: Piece = [0.125, 0.875, 0.5, 0.125], RAILING: Piece = [0.125, 0.75, 0.5, 0.125], POND: Piece = [0.125, 0.5, 0.5, 0.25], VERSE: Piece[] = [[0.625, 0.5, 0.0625, 0.5], [0.6875, 0.5, 0.0625, 0.5]], BOARDS: Piece = [0.75, 0.5, 0.25, 0.5], NAME: Piece = [0.125, 0.375, 0.25, 0.125];
+const FRIEZE: Piece = [0.125, 0.875, 0.5, 0.125], RAILING: Piece = [0.125, 0.75, 0.5, 0.125], POND: Piece = [0.125, 0.5, 0.5, 0.25], VERSE: Piece[] = [[0.625, 0.5, 0.0625, 0.5], [0.6875, 0.5, 0.0625, 0.5]], BOARDS: Piece = [0.75, 0.5, 0.25, 0.5], NAME: Piece = [0.125, 0.375, 0.25, 0.125];
 
 function draw(g: CanvasRenderingContext2D, W: number, H: number, r: () => number) {
   const rect = (c: string, x: number, y: number, w: number, h: number) => {
@@ -33,43 +35,6 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, r: () => number
     }
     g.stroke();
   };
-  // A face of a pillar: a panel with notched corners, in it a dragon climbing through clouds.
-  rect('#cbc8be', 0, 0, 128, 512);
-  carve('rgba(70,68,60,.8)', '#e6e3da', 4, () => {
-    g.beginPath();
-    for (const [x, y] of [[26, 14], [102, 14], [102, 24], [114, 24], [114, 488], [102, 488], [102, 498], [26, 498], [26, 488], [14, 488], [14, 24], [26, 24]]) g.lineTo(x, y);
-    g.closePath();
-    g.stroke();
-  });
-  const clouds = Array.from({ length: 34 }, (_, i) => [28 + r() * 72, 40 + (i / 34) * 432, 6 + r() * 8, r() * 6, r() < 0.5 ? -1 : 1]);
-  carve('rgba(80,78,70,.75)', '#e2dfd6', 2.6, () => clouds.forEach(([x, y, R, a, t]) => curl(x, y, R, a, t)));
-  const spine = (t: number): [number, number] => [64 + Math.sin(t * 11 + 0.6) * 24, 462 - t * 392];
-  carve('rgba(66,64,56,.9)', '#e4e1d8', 13, () => {
-    g.beginPath();
-    for (let i = 0; i <= 60; i++) g.lineTo(...spine(i / 60));
-    g.stroke();
-  });
-  carve('rgba(66,64,56,.7)', '#efece4', 2.4, () => {
-    for (let i = 1; i < 52; i++) {
-      const [x, y] = spine(i / 52);
-      g.beginPath();
-      g.arc(x, y, 5, 0.5, 2.6);
-      g.moveTo(x + 7, y);
-      g.lineTo(x + 14, y - 8);
-      g.stroke();
-    }
-    for (const [t, s] of [[0.2, 1], [0.42, -1], [0.62, 1], [0.84, -1]]) {
-      const [x, y] = spine(t);
-      for (const d of [-7, 0, 7]) {
-        g.beginPath();
-        g.moveTo(x, y);
-        g.quadraticCurveTo(x + s * 18, y - 4, x + s * 27, y + 10 + d);
-        g.stroke();
-      }
-    }
-    curl(70, 58, 17, 2, 1);
-    curl(52, 46, 9, 4, -1);
-  });
   // Carved band below the railing.
   rect('#6d2015', 128, 0, 512, 64);
   rect('#8d3020', 128, 4, 512, 5);
@@ -151,17 +116,11 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, r: () => number
   specks(g, W, H, r, 2600);
 }
 
-/**
- * Khuê Văn Các, the pavilion of the Khuê star in the Temple of Literature, Hà Nội: four whitewashed pillars with
- * carved panels, on them a red wooden room with a round window in every wall, short rays running from its ring to
- * the frame, and two tiers of old tiles under rearing scrolls. Brick walls, ponds and big trees around it.
- */
-export function khueVanCac(k: Kit, m: GateMaterials) {
-  const pic = m.pieces(1024, 512, 103, draw), red = m.plaster(0x9a2416), dark = m.plaster(0x541409), grey = m.mosaic(0x8d8a80), bark = m.plaster(0x5a4636), brick = m.brick(8, 0xc58a62);
-  const tiles = m.roof(0x8d7360, 0xa08a74, grey);
-  // Pillars (centre, half their thickness, height), the floor on them, the room (half its width and depth), its eaves.
-  const PX = 13.4, PZ = 11.4, T2 = 2.1, H = 16, F = H + 2.1, RX = 10.6, RZ = 9.2, EAVE = 29.4, warm: V3 = [1.05, 0.66, 0.34];
+/** Pillars (centre, half their thickness, height), the floor on them, the room (half its width and depth), its eaves. */
+const PX = 13.4, PZ = 11.4, T2 = 2.1, H = 16, F = H + 2.1, RX = 10.6, RZ = 9.2, EAVE = 29.4;
 
+function lamps(k: Kit) {
+  const warm: V3 = [1.05, 0.66, 0.34];
   k.both(() => {
     for (const [x, z] of [[18.6, 19.5], [9.8, 19.5]]) k.lamp([x, 0.6, z], [0.38, 0.31, 0.22], 19);
     k.lamp([19, 0.6, 0], [0.36, 0.3, 0.22], 14);
@@ -173,17 +132,63 @@ export function khueVanCac(k: Kit, m: GateMaterials) {
   k.lamp([0, 8, 0], [0.42, 0.28, 0.16], 17);
   k.lamp([0, F + 5.4, 0], [1.1, 0.72, 0.34], 13);
   k.lamp([0, EAVE + 11, 13], [0.5, 0.44, 0.36], 14);
+}
 
-  // Pillars with a carved panel on every face.
-  for (const s of [-1, 1])
-    k.both(() =>
-      k.put(PX, 0, s * PZ, 0, () => {
-        k.box(m.lime, 2 * T2, H, 2 * T2, 0, H / 2, 0);
-        for (let q = 0; q < 4; q++) k.put(0, 0, 0, (q * Math.PI) / 2, () => k.panel(pic, RELIEF, 3.7, H - 1.4, 0, H / 2 + 0.3, T2 + 0.02));
-        k.box(m.stone, 2 * T2 + 0.7, 0.9, 2 * T2 + 0.7, 0, 0.45, 0);
-        k.box(m.lime, 2 * T2 + 0.3, 0.35, 2 * T2 + 0.3, 0, 1.05, 0);
-      }),
-    );
+/** Runs `fn` once for every pillar, standing at its foot. */
+const pillars = (k: Kit, fn: () => void) => {
+  for (const s of [-1, 1]) k.both(() => k.put(PX, 0, s * PZ, 0, fn));
+};
+
+/** One face of a pillar, modelled in Blender (scripts/pillar): its width, its height and how far it stands out. */
+export type Carving = { model: Model<{ size: V3 }>; picture: ImageBitmap };
+
+/** The carved face, or nothing if it does not come: the pillars are plain then. */
+export const fetchCarving = (): Promise<Carving | null> =>
+  Promise.all([fetchModel<{ size: V3 }>('pillar.bin'), fetchPicture('pillar.webp', { colorSpaceConversion: 'none' })]).then(
+    ([model, picture]) => ({ model, picture }),
+    (e) => (console.warn('[city] pillars', e), null),
+  );
+
+/** Puts the carved face on every side of the four pillars; on both sides of the road the dragons look to its middle. */
+export function carvePillars(k: Kit, skin: T.Material, { about: { size: [w, h, out] }, list }: Carving['model']) {
+  const part = (a: Int8Array | Int16Array | Uint16Array, by: number[]) => Float32Array.from(a, (v, i) => v * by[i % by.length]);
+  const face: Shape = {
+    position: part(list(Int16Array, 'position'), [w / 2 / 32767, h / 32767, out / 32767]),
+    normal: part(list(Int8Array, 'normal'), [1 / 127]),
+    uv: part(list(Uint16Array, 'uv'), [1 / 65535]),
+    index: list(Uint16Array, 'index'),
+  };
+  lamps(k);
+  pillars(k, () => {
+    for (let q = 0; q < 4; q++) k.put(0, 0, 0, (q * Math.PI) / 2, () => k.put(0, H - h, T2, 0, () => k.model(skin, face)));
+  });
+}
+
+/** What the carved faces are covered with. */
+export function carvedStone(picture: ImageBitmap, maxAniso: number) {
+  const map = new T.Texture(picture);
+  map.flipY = false;
+  map.anisotropy = maxAniso;
+  map.needsUpdate = true;
+  return painted(map, 1);
+}
+
+/**
+ * Khuê Văn Các, the pavilion of the Khuê star in the Temple of Literature, Hà Nội: four whitewashed pillars with
+ * carved panels, on them a red wooden room with a round window in every wall, short rays running from its ring to
+ * the frame, and two tiers of old tiles under rearing scrolls. Brick walls, ponds and big trees around it.
+ */
+export function khueVanCac(k: Kit, m: GateMaterials) {
+  const pic = m.pieces(1024, 512, 103, draw), red = m.plaster(0x9a2416), dark = m.plaster(0x541409), grey = m.mosaic(0x8d8a80), bark = m.plaster(0x5a4636), brick = m.brick(8, 0xc58a62);
+  const tiles = m.roof(0x8d7360, 0xa08a74, grey);
+  lamps(k);
+
+  // The core of the pillars, thin enough for the sunk panels of the carved faces, which arrive later (`carvePillars`).
+  pillars(k, () => {
+    k.box(m.lime, 2 * T2 - 0.4, H, 2 * T2 - 0.4, 0, H / 2, 0);
+    k.box(m.stone, 2 * T2 + 0.7, 0.9, 2 * T2 + 0.7, 0, 0.45, 0);
+    k.box(m.lime, 2 * T2 + 0.3, 0.35, 2 * T2 + 0.3, 0, 1.05, 0);
+  });
   // Beams and boards overhead, the carved band around the floor.
   const FX = PX + T2 + 0.5, FZ = PZ + T2 + 0.5;
   k.box(m.under, 2 * FX - 0.4, 0.4, 2 * FZ - 0.4, 0, H + 0.4, 0);

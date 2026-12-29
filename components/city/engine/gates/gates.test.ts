@@ -1,13 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
 import { homePath, racePath, type Path } from '../flight';
+import { readModel } from '../models';
 import { laneLimit } from '../pure';
 import { kerbLane } from '../street/crowd';
 import { benThanh } from './benThanh';
 import { cauRong } from './cauRong';
 import { chuaCau } from './chuaCau';
-import { khueVanCac } from './khueVanCac';
-import { Kit } from './kit';
+import { carvePillars, khueVanCac } from './khueVanCac';
+import { Kit, type V3 } from './kit';
 import { ngoMon } from './ngoMon';
 import type { GateMaterials } from './paint';
 import { inHall, SELLERS } from './stalls';
@@ -102,6 +105,31 @@ describe('the hall of Chợ Bến Thành', () => {
           ray.set(new T.Vector3(across, 1.9, along), new T.Vector3(0, -1, 0));
           expect(ray.intersectObjects(hall).map((h) => h.point.toArray()), who).toEqual([]);
         }
+  });
+});
+
+describe('the pillars of Khuê Văn Các', () => {
+  const carving = readModel<{ size: V3 }>(new Uint8Array(gunzipSync(readFileSync('public/models/pillar.bin'))).buffer), carved = built((k) => carvePillars(k, mat(), carving));
+
+  it.each([[-13.4, -11.4], [-13.4, 11.4], [13.4, -11.4], [13.4, 11.4]])('is carved on all four sides at %d, %d', async (x, z) => {
+    const ray = new T.Raycaster();
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const depths: number[] = [];
+      // Only the front of a surface stops the ray, so this also tells whether a mirrored side is inside out.
+      for (let y = 1.5; y < 15.9; y += 0.1) {
+        ray.set(new T.Vector3(x + dx * 5, y, z + dz * 5), new T.Vector3(-dx, 0, -dz));
+        depths.push(ray.intersectObjects(await carved)[0].distance);
+      }
+      // Nowhere deeper than the core of the pillar, which would show, and nowhere further out than its foot.
+      expect(Math.max(...depths)).toBeLessThan(3.1);
+      expect(Math.min(...depths)).toBeGreaterThan(2.55);
+      expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(0.15);
+    }
+  });
+
+  it('is lit on every side', async () => {
+    const c = (await carved)[0].geometry.attributes.color;
+    for (let i = 0; i < c.count; i++) expect(c.getX(i)).toBeGreaterThan(0);
   });
 });
 
