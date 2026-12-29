@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildCraft, placeCraft } from './craft';
 import { fetchMachine, shapes, type Machine } from './machine';
 import { readModel } from './models';
+import type { Car } from './world';
 
 const machine = (name: string) => ({ model: readModel(new Uint8Array(gunzipSync(readFileSync(`public/models/${name}.bin`))).buffer), pictures: {} }) as Machine<{ hands: number[][] }>;
 
@@ -13,6 +15,9 @@ describe.each([
   ['bike', 'still', ['skin', 'glass', 'chevrons', 'cyan dim', 'pink dim', 'white light', ...LIGHTS]],
   ['bike', 'bars', ['skin', ...LIGHTS]],
   ['glove', 'glove', ['skin', 'light']],
+  ['car', 'near', ['skin', 'head', 'red', 'glow']],
+  ['car', 'far', ['paint', 'glass', 'dark', 'head', 'red', 'glow']],
+  ['airship', 'ship', ['skin', 'window', 'white light', ...LIGHTS]],
 ])('%s: %s', (name, group, sets) => {
   const list = shapes(machine(name), group);
 
@@ -57,7 +62,35 @@ describe('on its way', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal('createImageBitmap', async () => ({}));
     vi.stubGlobal('fetch', async (url: string) => (url.endsWith('-rest.webp') ? new Response('', { status: 404 }) : new Response(readFileSync(`public${url}`))));
-    expect(await fetchMachine('bike', ['colour', 'rest'])).toBeNull();
-    expect(Object.keys((await fetchMachine('bike', ['colour']))!.pictures)).toEqual(['colour']);
+    expect(await fetchMachine('car', ['colour', 'rest'])).toBeNull();
+    expect(Object.keys((await fetchMachine('car', ['colour']))!.pictures)).toEqual(['colour']);
+  });
+});
+
+describe('the sky traffic', () => {
+  const cars = Array.from({ length: 40 }, (_, i): Car => ({ x: i % 5, y: 20, z: -i * 30, v: i % 2 ? 50 : -50, ph: i, _y: 20 }));
+  const at = (a: T.InstancedBufferAttribute, i: number) => new T.Matrix4().fromArray(a.array, i * 16);
+  const gone = (i: number, a: T.InstancedBufferAttribute) => at(a, i).determinant() === 0;
+  beforeEach(() => vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is boxes first; then those nearest the camera are drawn in full, and no car twice', async () => {
+    const F = buildCraft(new T.Scene(), cars);
+    placeCraft(F, cars, new T.Vector3(0, 20, 0), 1);
+    expect(cars.filter((_, i) => gone(i, F.far.at))).toHaveLength(0);
+
+    await F.wear(machine('car'), 1, async () => {});
+    placeCraft(F, cars, new T.Vector3(0, 20, 0), 1);
+    const hidden = cars.map((_, i) => i).filter((i) => gone(i, F.far.at));
+    expect(hidden).toEqual(Array.from({ length: F.near.parts.skin.count }, (_, i) => i));
+    const places = hidden.map((_, j) => new T.Vector3().setFromMatrixPosition(at(F.near.at, j)).z).sort((a, b) => b - a);
+    expect(places).toEqual(hidden.map((i) => cars[i].z));
+  });
+
+  it('flies nose first', async () => {
+    const F = buildCraft(new T.Scene(), cars);
+    await F.wear(machine('car'), 1, async () => {});
+    placeCraft(F, cars, new T.Vector3(0, 20, 0), 1);
+    cars.forEach(({ v }, i) => gone(i, F.far.at) || expect(Math.sign(new T.Vector3(0, 0, 1).transformDirection(at(F.far.at, i)).z)).toBe(Math.sign(v)));
   });
 });

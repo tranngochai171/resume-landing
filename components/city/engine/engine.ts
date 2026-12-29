@@ -88,7 +88,6 @@ export class Engine {
   post: Post | null = null;
   audio: CityAudio;
   v3 = new T.Vector3();
-  m4 = new T.Matrix4();
 
   private loaded: T.Texture[] = [];
   private env: T.WebGLRenderTarget | null = null;
@@ -249,7 +248,7 @@ export class Engine {
     this.cam = cam;
     scene.add(cam);
     cam.updateMatrixWorld();
-    const aniso = r.capabilities.getMaxAnisotropy(), textures = fetchTextures(aniso), dragon = fetchDragon(), bike = fetchMachine('bike', ['colour', 'rest', 'glow']), arms = fetchArms(), carving = fetchCarving(), people = fetchPeople();
+    const aniso = r.capabilities.getMaxAnisotropy(), textures = fetchTextures(aniso), dragon = fetchDragon(), airship = fetchMachine('airship', ['colour', 'rest', 'glow']), car = fetchMachine('car', ['colour', 'rest']), bike = fetchMachine('bike', ['colour', 'rest', 'glow']), arms = fetchArms(), carving = fetchCarving(), people = fetchPeople();
     // Build in short slices so the page (SKIP, keys) stays responsive and no task blocks the thread.
     // Every step checks for disposal: an unmount or fallback mid-build stops the build right there.
     const slice = slicer(SLICE_MS, { cancelled: () => this.dead });
@@ -308,9 +307,13 @@ export class Engine {
       if (this.dead) throw CANCELLED;
       r.initTexture(t);
     };
-    // The dragon first: it is on the first screen.
+    // What flies first: it is on the first screen.
     dragon
       .then((d) => d && W.dragon.wear(d, aniso, upload))
+      .then(() => airship)
+      .then((s) => s && this.airships.wear(s, aniso, upload))
+      .then(() => car)
+      .then((c) => c && this.craft.wear(c, aniso, upload))
       .then(() => bike)
       .then((b) => b && this.ck.wear(b, aniso, upload))
       .then(() => arms)

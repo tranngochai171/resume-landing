@@ -1,11 +1,13 @@
 import * as T from 'three';
+import { bareSkin, paintSkin, shapes, type Machine } from './machine';
+import type { Upload } from './models';
 import { canvasTex, type Fonts } from './textures';
 
 type Beam = { m: T.Mesh; sd: number; ph: number; sp: number };
 type Ship = { g: T.Group; k: number; blink: T.Mesh[]; prev: T.Vector3 };
-export type Airships = { beams: Beam[]; ships: Ship[]; screen: T.MeshBasicMaterial };
+export type Airships = { beams: Beam[]; ships: Ship[]; screen: T.MeshBasicMaterial; wear: (ship: Machine, maxAniso: number, upload: Upload) => Promise<void> };
 
-/** Searchlight beams sweeping the sky over the avenue, and two airships with TOPY.OS screens on their flanks. */
+/** Searchlight beams sweeping the sky over the avenue, and two airships from Blender (scripts/craft) with TOPY.OS screens on their flanks; they fly once they have come (`wear`). */
 export function buildAirships(scene: T.Scene, fonts: Fonts): Airships {
   const H = 950, bg = new T.CylinderGeometry(34, 1.4, H, 24, 1, true);
   bg.translate(0, H / 2, 0);
@@ -30,8 +32,9 @@ export function buildAirships(scene: T.Scene, fonts: Fonts): Airships {
     beams.push({ m, sd, ph: i * 1.7, sp: 0.18 + (i % 4) * 0.05 });
   }
 
-  const hullM = new T.MeshStandardMaterial({ color: 0x1a1726, metalness: 0.7, roughness: 0.35 });
-  const stripM = new T.MeshBasicMaterial({ color: new T.Color(0.2, 1.3, 1.6) }), stripP = new T.MeshBasicMaterial({ color: new T.Color(1.6, 0.25, 0.9) });
+  const glows = (r: number, g: number, b: number) => new T.MeshBasicMaterial({ color: new T.Color(r, g, b) });
+  const skin = bareSkin(['colour', 'rest', 'glow']);
+  const made: Record<string, T.Material> = { skin, 'cyan light': glows(0.2, 1.3, 1.6), 'pink light': glows(1.6, 0.25, 0.9), window: glows(1.9, 1.35, 0.7), 'white light': glows(2.2, 2.4, 2.6) };
   const scrTex = canvasTex(2730, 512, (g) => {
     g.fillStyle = '#020104';
     g.fillRect(0, 0, 2730, 512);
@@ -63,9 +66,10 @@ export function buildAirships(scene: T.Scene, fonts: Fonts): Airships {
     vertexShader: 'varying float vY;varying float vE;void main(){vY=-position.y/150.;vec4 mv=modelViewMatrix*vec4(position,1.);vE=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}',
     fragmentShader: 'varying float vY;varying float vE;void main(){float a=pow(vE,2.)*pow(1.-vY,2.)*.22;gl_FragColor=vec4(vec3(.7,.95,1.)*a,1.);}',
   });
-  const ships: Ship[] = [];
+  const ships: Ship[] = [], hulls: [string, T.Mesh][] = [];
   for (let k = 0; k < 2; k++) {
     const sh = new T.Group();
+    sh.scale.setScalar(1e-4);
     scene.add(sh);
     const add = (geo: T.BufferGeometry, mt: T.Material, x = 0, y = 0, z = 0) => {
       const o = new T.Mesh(geo, mt);
@@ -73,24 +77,26 @@ export function buildAirships(scene: T.Scene, fonts: Fonts): Airships {
       sh.add(o);
       return o;
     };
-    add(new T.SphereGeometry(1, 40, 20), hullM).scale.set(15, 13, 62);
-    for (const z of [-40, -14, 14, 40]) {
-      const rr = Math.sqrt(1 - (z / 62) ** 2);
-      add(new T.TorusGeometry(1, 0.012, 6, 48), k ? stripP : stripM, 0, 0, z).scale.set(15.1 * rr, 13.1 * rr, 1);
-    }
-    add(new T.BoxGeometry(5, 4, 34), hullM, 0, -13);
-    add(new T.BoxGeometry(5.2, 0.4, 34), k ? stripM : stripP, 0, -11.2);
-    for (const sd of [-1, 1]) {
-      add(new T.BoxGeometry(0.6, 13.4, 66), hullM, sd * 15, 1);
-      add(new T.PlaneGeometry(64, 12), screen, sd * 15.32, 1).rotation.y = (sd * Math.PI) / 2;
-      add(new T.BoxGeometry(0.8, 14, 12), hullM, sd * 8, 6, 54).rotation.z = sd * 0.5;
-    }
-    add(new T.BoxGeometry(0.8, 16, 14), hullM, 0, 12, 54);
-    const blink = [add(new T.SphereGeometry(1.1, 10, 8), redL, -15.5, 0, 6), add(new T.SphereGeometry(1.1, 10, 8), grnL, 15.5, 0, 6), add(new T.SphereGeometry(1.2, 10, 8), redL, 0, 20, 54)];
-    add(cone, coneM, 0, -15).frustumCulled = false;
+    for (const [name, mt] of Object.entries(made)) hulls.push([name, add(new T.PlaneGeometry(0, 0), mt)]);
+    for (const sd of [-1, 1]) add(new T.PlaneGeometry(64, 12), screen, sd * 15.32, 1).rotation.y = (sd * Math.PI) / 2;
+    const lamp = new T.SphereGeometry(0.8, 10, 8);
+    const blink = [add(lamp, redL, -20.6, -9.6, 27), add(lamp, grnL, 20.6, -9.6, 27), add(lamp, redL, 0, 19.7, 53.3)];
+    add(cone, coneM, 0, -17.5, -6).frustumCulled = false;
     ships.push({ g: sh, k, blink, prev: new T.Vector3() });
   }
-  return { beams, ships, screen };
+  return {
+    beams, ships, screen,
+    async wear(ship, maxAniso, upload) {
+      await paintSkin([skin], ship, maxAniso, upload);
+      const list = shapes(ship, 'ship');
+      for (const [name, o] of hulls) {
+        o.geometry.dispose();
+        o.geometry = list[name];
+        o.scale.setScalar(ship.model.about.scale);
+      }
+      for (const { g } of ships) g.scale.setScalar(1);
+    },
+  };
 }
 
 /** Sweep the beams, flicker the screens, fly the airships on slow loops and blink their nav lights. */
