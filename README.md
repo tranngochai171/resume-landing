@@ -5,7 +5,7 @@ It is a ride: you take a neon bike down a 3D Sài Gòn avenue at night, and ever
 
 **Live: [topy-tran.vercel.app](https://topy-tran.vercel.app)**
 
-[![A neon bike rides down a Sài Gòn avenue at night towards the Ngọ Môn gate, below a dragon that breathes fire](public/og-ride.jpg)](https://topy-tran.vercel.app)
+[![A neon bike rides down a Sài Gòn avenue at night, past the golden Dragon Bridge, towards a red dragon](public/og-dragon.jpg)](https://topy-tran.vercel.app)
 
 ## The pages
 
@@ -33,7 +33,8 @@ You can also steer, fly, look for eight hidden data shards, or race the dragon t
 - Next.js 14 and React 18 with TypeScript, exported as a static site and hosted on Vercel.
 - three.js draws the city, without a game engine.
 - The street, the gates, the bike and the dragon are built by code.
-  Only the people and the rider's arms start from openly licensed models, and the carved pillars of Khuê Văn Các are modelled in Blender.
+  Only the people and the rider's arms start from openly licensed models.
+  The dragon's head and legs and the carved pillars of Khuê Văn Các are modelled in Blender.
 - The music and the engine sound are made in the browser while you ride.
   There are no sound files.
 - The city lowers its own sharpness and leaves out reflections on slower devices.
@@ -76,7 +77,7 @@ pnpm build
 | `components/city/` | The homepage: buttons and files in `CityHome.tsx`, the 3D city in `engine/`. |
 | `components/cyber/` | The `/os` page, and `resume.ts` with the facts that both pages show. |
 | `components/home/`, `components/sections/` | The `/elegant` page. |
-| `public/models/` | The packed people, hands and carved pillars. `pnpm build:people` makes the people and hands again from their sources, `pnpm build:pillar` the pillars (needs Blender 5). |
+| `public/models/` | The packed people, hands, carved pillars and dragon. `pnpm build:people` makes the people and hands again from their sources, `pnpm build:pillar` the pillars and `pnpm build:dragon` the dragon's head and legs (both need Blender 5). |
 | `tests/` | The browser tests. Unit tests sit next to the code they check. |
 | `patches/` | A small fix for Next.js 14, so that builds do not fail at random on Google Fonts. It can go with Next.js 16.4.3 or later. |
 

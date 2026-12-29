@@ -15,6 +15,7 @@ import type { Race } from './race';
 import { deadzone, tune } from './pure';
 import { applyAssets, fetchTextures, reserveAssetSlots, type AssetSlots } from './assets';
 import { fetchArms, wearArms } from './arms';
+import { fetchDragon } from './dragonModel';
 import { fetchCarving } from './gates/khueVanCac';
 import { fetchPeople } from './street/people';
 import { postMaterials, warmUp } from './warm';
@@ -247,7 +248,7 @@ export class Engine {
     this.cam = cam;
     scene.add(cam);
     cam.updateMatrixWorld();
-    const aniso = r.capabilities.getMaxAnisotropy(), textures = fetchTextures(aniso), arms = fetchArms(), carving = fetchCarving(), people = fetchPeople();
+    const aniso = r.capabilities.getMaxAnisotropy(), textures = fetchTextures(aniso), dragon = fetchDragon(), arms = fetchArms(), carving = fetchCarving(), people = fetchPeople();
     // Build in short slices so the page (SKIP, keys) stays responsive and no task blocks the thread.
     // Every step checks for disposal: an unmount or fallback mid-build stops the build right there.
     const slice = slicer(SLICE_MS, { cancelled: () => this.dead });
@@ -306,7 +307,10 @@ export class Engine {
       if (this.dead) throw CANCELLED;
       r.initTexture(t);
     };
-    arms
+    // The dragon first: it is on the first screen.
+    dragon
+      .then((d) => d && W.dragon.wear(d, aniso, upload))
+      .then(() => arms)
       .then((a) => a && wearArms(this.ck.arms, a, aniso, upload))
       .then(() => carving)
       .then((c) => c && W.carve(c, aniso, upload))

@@ -1,6 +1,7 @@
 # Where the models come from
 
 `pillar.bin` and `pillar.webp` are this project's own work, made by `pnpm build:pillar` (`scripts/pillar`).
+So are `dragon.bin`, `dragon.webp` and `dragon-bumps.webp`, made by `pnpm build:dragon` (`scripts/dragon`).
 The other files in this folder are made by `pnpm build:people` (`scripts/people`) from the works below.
 They were cut, recoloured, combined and packed for the city; nobody named here has endorsed the result.
 

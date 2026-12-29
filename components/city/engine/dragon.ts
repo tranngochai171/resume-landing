@@ -108,7 +108,7 @@ export function animDragon(D: Dragon, dt: number, t: number, cam: T.Vector3, fir
   const open = 0.15 + 0.05 * Math.sin(t * 1.4) + 0.6 * Math.min(1, fire * 1.6);
   D.jaw.rotation.x += (open - D.jaw.rotation.x) * Math.min(1, dt * 9);
   head.updateMatrixWorld(true);
-  D.mouth.set(0, -0.55, 4.6).applyMatrix4(head.matrixWorld);
+  D.mouth.set(0, -0.5, 4.1).applyMatrix4(head.matrixWorld);
   D.dir.set(0, -0.1, 1).transformDirection(head.matrixWorld);
   D.uni.uMouth.value.copy(D.mouth).addScaledVector(D.dir, 3);
   D.uni.uFire.value = fire;
