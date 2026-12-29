@@ -3,8 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Uni } from './world';
 import type { Slice } from './yield';
 import { BODY, DS, SPINE } from './flight';
+import { fetchModel, fetchPicture, type Model, type Upload } from './models';
 import { radialTex } from './textures';
-import { cap, ell, hair, sculpt, smax, smin, taper, type Lock, type P3, type Sdf } from './sculpt';
+import { hair, taper, type Lock, type P3 } from './hair';
 
 /** Uniforms every dragon material shares by reference. */
 export type DragonUni = {
@@ -21,7 +22,28 @@ export type DragonUni = {
   uLag: { value: T.Vector3 };
 };
 export type Leg = { upper: T.Group; fore: T.Group; foot: T.Group; sx: number; front: boolean; d: number };
-export type DragonModel = { g: T.Group; uni: DragonUni; head: T.Group; jaw: T.Group; eyes: T.Mesh[]; legs: Leg[]; pearl: T.Group };
+export type DragonModel = {
+  g: T.Group;
+  uni: DragonUni;
+  head: T.Group;
+  jaw: T.Group;
+  legs: Leg[];
+  pearl: T.Group;
+  /** Gives it its sculpted head and legs. It is not seen before that. */
+  wear: (s: Sculpture, maxAniso: number, upload: Upload) => Promise<void>;
+};
+/** Pieces of the sculpture: where their corners and triangles start in the lists, and how many there are. */
+export type Piece = 'head' | 'jaw' | 'upper' | 'fore' | 'foot';
+export type About = { scale: number; eye: [number, number, number, number, number]; parts: Record<Piece, [number, number, number, number]> };
+/** The head and the legs, sculpted in Blender (scripts/dragon), with their colours and the directions their skin faces. */
+export type Sculpture = { model: Model<About>; pictures: ImageBitmap[] };
+
+/** The sculpture, or nothing if it does not come: then only the pearl flies, and spits the fire. */
+export const fetchDragon = (): Promise<Sculpture | null> =>
+  Promise.all([fetchModel<About>('dragon.bin'), ...['dragon.webp', 'dragon-bumps.webp'].map((f) => fetchPicture(f, { colorSpaceConversion: 'none' }))]).then(
+    ([model, ...pictures]) => ({ model: model as Model<About>, pictures: pictures as ImageBitmap[] }),
+    (e) => (console.warn('[city] dragon', e), null),
+  );
 
 /** Head units are this much larger in the world. */
 export const HEAD = 1.5;
@@ -73,35 +95,21 @@ void main(){vec3 N=normalize(vN),Tl=normalize(vT-N*dot(vT,N)),B=cross(N,Tl);
  vec3 n=N+(-Tl*(.34-.95*lip)+B*(dl.y*.5+.1*sign(dl.y)*smoothstep(.0,.2,abs(dl.y)))+(id-.5)*.22*B)*(1.-lod)*(1.-bel);
  float pf=fract(q.x*.5),crease=smoothstep(0.,.1,pf)*smoothstep(1.,.93,pf);
  n+=Tl*((pf-.5)*.75)*bel*(1.-lod);n=normalize(n);
- vec3 alb=mix(vec3(.3,.12,.025),vec3(.9,.53,.1),smoothstep(.02,.36,side));alb=mix(alb,vec3(1.,.74,.3),smoothstep(.4,.68,side));
- alb*=mix((.66+.55*id)*mix(.62,1.12,dl.x),.88,lod);alb=mix(alb,alb*vec3(.55,.42,.4),lip*.55*(1.-lod));
- alb=mix(alb,vec3(.88,.7,.36)*(.93+.1*sin(vUv.x*3.7)),bel);
+ vec3 alb=mix(vec3(.3,.014,.012),vec3(.6,.035,.02),smoothstep(.02,.36,side));alb=mix(alb,vec3(.8,.11,.03),smoothstep(.4,.68,side));
+ float leaf=mix(lip*.9,.16,lod)*(1.-bel);alb*=mix((.7+.5*id)*mix(.62,1.12,dl.x),.88,lod);alb=mix(alb,vec3(1.,.55,.12),leaf);
+ alb=mix(alb,vec3(.9,.66,.3)*(.93+.1*sin(vUv.x*3.7)),bel);
  float ao=mix(mix(shade,mix(.35,1.,crease),bel),.86,lod);
- gl_FragColor=vec4(fog(lit(alb,n,mix(.62,.34,bel),mix(.62,.08,bel),ao)),1.);}`;
+ gl_FragColor=vec4(fog(lit(alb,n,mix(.62,.34,bel),mix(mix(.14,.62,leaf),.08,bel),ao)),1.);}`;
 
-const RIGID_VS = 'attribute vec2 aA;varying vec3 vW;varying vec3 vN;varying vec3 vO;varying vec3 vNo;varying vec2 vA;void main(){vA=aA;vO=position;vNo=normal;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
+const RIGID_VS = 'varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vSide;void main(){vUv=uv;vSide=position.x;vN=vec3(0.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
 
-// Pebbled reptile skin from a cellular pattern in the volume (no UV seams); bare wet flesh where aA.y says so.
-const SKIN_FS = LIT + `uniform mat4 modelMatrix;uniform float uFq;varying vec3 vO;varying vec3 vNo;varying vec2 vA;
-vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
-vec4 cells(vec3 p){vec3 b=floor(p-.5),o=vec3(0.);float d1=9.,d2=9.;
- for(int i=0;i<8;i++){vec3 c=b+vec3(float(i&1),float((i>>1)&1),float(i>>2));vec3 q=c+.5+(h3(c+40.)-.5)*.72-p;float d=dot(q,q);if(d<d1){d2=d1;d1=d;o=q;}else if(d<d2)d2=d;}
- return vec4(o,sqrt(d2)-sqrt(d1));}
-void main(){vec3 No=normalize(vNo);float fl=smoothstep(.3,.7,vA.y);
- vec4 c=cells(vO*uFq);vec3 tg=c.xyz-No*dot(c.xyz,No);float lod=smoothstep(.3,.9,length(fwidth(vO))*uFq);
- float k=(1.-lod)*(1.-fl),groove=smoothstep(0.,.2,c.w);
- vec3 n=normalize(mat3(modelMatrix)*normalize(No-tg*1.15*k));
- float down=smoothstep(.75,-.75,No.y);
- vec3 alb=mix(vec3(.42,.18,.035),vec3(.92,.55,.12),smoothstep(0.,.42,down));alb=mix(alb,vec3(.95,.72,.34),smoothstep(.5,1.,down));
- alb*=mix(1.,(.45+.55*groove)*(1.12-.5*dot(c.xyz,c.xyz)),k);
- alb=mix(alb,vec3(.4,.035,.04),fl);
- gl_FragColor=vec4(fog(lit(alb,n,mix(.5,.95,fl),mix(.5,0.,fl),pow(vA.x,1.4))),1.);}`;
+// Red lacquer and gold leaf. The pictures show the left half of each piece, the right half is its mirror image.
+const SKIN_FS = LIT + `uniform mat4 modelMatrix;uniform sampler2D uSkin;uniform sampler2D uBumps;varying vec2 vUv;varying float vSide;
+void main(){vec3 n=texture2D(uBumps,vUv).xyz*2.-1.,alb=texture2D(uSkin,vUv).rgb;n.x*=vSide<0.?-1.:1.;
+ float gold=smoothstep(.28,.5,alb.g/(alb.r+.004))*smoothstep(.36,.2,alb.b/(alb.r+.004));
+ gl_FragColor=vec4(fog(lit(alb,normalize(mat3(modelMatrix)*n),mix(.6,.66,gold),mix(.12,.62,gold),1.)),1.);}`;
 
 const PLAIN_VS = 'varying vec3 vW;varying vec3 vN;varying vec2 vUv;void main(){vUv=uv;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
-// Horn, teeth and claws: root to tip colour, growth rings on the horns.
-const BONE_FS = LIT + `uniform vec3 uA;uniform vec3 uB;uniform float uRing;varying vec2 vUv;
-void main(){vec3 n=normalize(vN);float r=sin(vUv.y*uRing+sin(vUv.x*12.566)*.8);vec3 a=mix(uA,uB,smoothstep(.05,.85,vUv.y))*(1.+.16*r*step(1.,uRing))*(.92+.08*sin(vUv.x*75.));
- gl_FragColor=vec4(fog(lit(a,n,.72,.05,mix(.5,1.,smoothstep(0.,.12,vUv.y)))),1.);}`;
 
 // Slit-pupil eye, looking along the mesh's +z.
 const EYE_FS = LIT + `uniform float uTime;varying vec3 vO;
@@ -120,11 +128,13 @@ vec3 flow(vec3 p){float t=uv.y,k=t*t*aF.y;return p+vec3(sin(uTime*2.7+aF.x+t*4.2
 const HAIR_VARY = 'varying vec3 vW;varying vec3 vN;varying vec3 vT;varying vec2 vUv;varying float vPh;';
 const HAIR_BENT_VS = BEND + FLOW + HAIR_VARY + 'void main(){vUv=uv;vPh=aF.x;bend(flow(position),normal,vW,vN,vT);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}';
 const HAIR_RIGID_VS = FLOW + HAIR_VARY + 'void main(){vUv=uv;vPh=aF.x;vN=mat3(modelMatrix)*normal;vT=-modelMatrix[2].xyz;vec4 w=modelMatrix*vec4(flow(position),1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
+// A lock is a bundle of strands, each round for itself, and they end one after the other.
 const HAIR_FS = LIT + `uniform vec3 uA;uniform vec3 uB;uniform vec3 uC;varying vec3 vT;varying vec2 vUv;varying float vPh;
-void main(){vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosition-vW),t3=normalize(vT);float t=vUv.y;
- vec3 a=mix(uA,uB,smoothstep(0.,.5,t));a=mix(a,uC,smoothstep(.5,1.,t))*(.62+.6*fract(vPh*7.31));a*=.8+.2*sin(vUv.x*31.+vPh*9.)+.14*sin(vUv.x*83.+vPh*5.+t*3.);
- vec3 c=lit(a,normalize(n+v*.5),.25,0.,mix(.4,1.,smoothstep(0.,.3,t)));float th=dot(t3,normalize(v+vec3(.33,.78,.53)));
- c+=a*pow(max(0.,1.-th*th),40.)*.55+a*.13*(1.+2.*uFire);gl_FragColor=vec4(fog(c),1.);}`;
+void main(){float t=vUv.y,u=vUv.x*14.+vPh+.5*sin(t*5.+vPh*3.),g=fract(u),id=fract(sin(floor(u)*12.99+vPh*78.23)*43758.55),lod=smoothstep(.2,.8,fwidth(vUv.x)*14.);if(t>.66+.36*id)discard;
+ vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosition-vW),t3=normalize(vT);n=normalize(n+normalize(cross(n,t3)+1e-4)*(g-.5)*1.1*(1.-lod));
+ vec3 a=mix(uA,uB,smoothstep(0.,.5,t));a=mix(a,uC,smoothstep(.45,1.,t+.25*(id-.5)))*(.62+.6*fract(vPh*7.31))*mix((.62+.5*id)*(.6+.4*sin(g*3.1416)),.8,lod);
+ vec3 c=lit(a,normalize(n+v*.4),.3,0.,mix(.35,1.,smoothstep(0.,.3,t)));float th=dot(t3,normalize(v+vec3(.33,.78,.53)));
+ c+=a*pow(max(0.,1.-th*th),40.)*.5+a*.13*(1.+2.*uFire);gl_FragColor=vec4(fog(c),1.);}`;
 
 // Dorsal fin: thin flame-shaped blades, lit through from behind.
 const FIN_VS = BEND + 'uniform float uTime;varying vec3 vW;varying vec3 vN;varying vec3 vT;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;float k=uv.y*uv.y;p.x+=(sin(uTime*4.1+p.z*.33)+.5*sin(uTime*7.3+p.z*.9))*.3*k;bend(p,normal,vW,vN,vT);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}';
@@ -134,6 +144,9 @@ void main(){vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosit
  float rib=.5+.5*cos((vUv.x-.5)*30.*(1.-t*.55));a*=.62+.5*rib;
  vec3 c=lit(a,n,.3,.05,mix(.45,1.,smoothstep(0.,.25,t)))+a*pow(max(0.,dot(-v,vec3(.33,.78,.53))),2.)*.8+a*.12*(1.+2.*uFire);
  gl_FragColor=vec4(fog(c),1.);}`;
+
+const WHISKER_FS = LIT + `varying vec3 vT;varying vec2 vUv;varying float vPh;
+void main(){float t=vUv.y;vec3 a=mix(vec3(.6,.04,.02),vec3(.97,.64,.2),smoothstep(.02,.5,t));gl_FragColor=vec4(fog(lit(a,normalize(vN),.6,.3,mix(.5,1.,smoothstep(0.,.06,t)))+a*.1),1.);}`;
 
 // The pearl the dragon chases: mother-of-pearl colours that drift with the viewing angle, lit from inside.
 const PEARL_FS = LIT + `uniform float uTime;
@@ -215,113 +228,60 @@ const rand = (i: number) => {
   return s - Math.floor(s);
 };
 
+/** A lock like a flame: from `at` along `way`, waving to `side` and back. */
+const flame = (at: P3, way: P3, side: P3, L: number, wave: number, w: number, i: number): Lock => ({
+  pts: Array.from({ length: 6 }, (_, k) => {
+    const t = k / 5, s = wave * L * Math.sin(t * 6.6 + rand(i + 211) * 1.6) * t;
+    return [at[0] + way[0] * L * t + side[0] * s, at[1] + way[1] * L * t + side[1] * s, at[2] + way[2] * L * t + side[2] * s];
+  }),
+  w,
+});
+
 /** Mane: long locks rooted all over the back and sides of the neck, flowing along the body. */
 function maneLocks(): Lock[] {
-  return Array.from({ length: 270 }, (_, i) => {
-    const a = (rand(i) * 2 - 1) * 2.0, d = -1.5 + rand(i + 500) * 14, r = girth(d), L = (8 + 6.5 * rand(i + 900)) * (1 - 0.4 * Math.abs(a / 2)), sw = (rand(i + 300) - 0.5) * 2.2, ox = Math.sin(a), oy = Math.cos(a), lift = 1.1 + rand(i + 700) * 1.5;
+  return Array.from({ length: 300 }, (_, i) => {
+    const a = (rand(i) * 2 - 1) * 2.0, d = -1.5 + rand(i + 500) * 14, r = girth(d), L = (8 + 6.5 * rand(i + 900)) * (1 - 0.4 * Math.abs(a / 2)), sw = (rand(i + 300) - 0.5) * 2.4, ox = Math.sin(a), oy = Math.cos(a), lift = 1.1 + rand(i + 700) * 1.7;
     const q = (o: number, b: number, s: number): P3 => [ox * (r * 0.86 + o) + oy * s, oy * (r * 0.9 + o) - ox * s, -d - b];
-    return { pts: [q(0, 0, 0), q(lift * 0.8, L * 0.22, sw * 0.2), q(lift, L * 0.55, sw), q(lift * 0.75 + 0.5, L, -sw * 0.5)], w: 0.24 + rand(i + 40) * 0.17 };
+    return { pts: [q(0, 0, 0), q(lift * 0.8, L * 0.2, sw * 0.4), q(lift, L * 0.42, -sw * 0.2), q(lift * 0.95, L * 0.68, sw * 0.6), q(lift * 0.75 + 0.5, L, -sw * 0.5)], w: 0.36 + rand(i + 40) * 0.26 };
   });
 }
 
 /** Flame-shaped tuft at the end of the tail. */
 function tailLocks(): Lock[] {
-  return Array.from({ length: 64 }, (_, i) => {
+  return Array.from({ length: 72 }, (_, i) => {
     const a = i * 2.399, d = BODY - 9 + rand(i) * 8.5, L = 9 + rand(i + 60) * 8, o = (0.6 + 1.7 * rand(i + 20)) * (1 + Math.abs(Math.cos(a)) * 0.9), ox = Math.sin(a) * 0.55, oy = Math.cos(a), r = girth(d) * 0.8;
-    return { pts: [[ox * r, oy * r, -d], [ox * (r + o), oy * (r + o), -d - L * 0.3], [ox * (r + o * 1.25), oy * (r + o * 1.25), -d - L * 0.62], [ox * o * 0.7, oy * o * 0.75, -d - L]] as P3[], w: 0.42 + rand(i + 9) * 0.25 };
+    return { pts: [[ox * r, oy * r, -d], [ox * (r + o), oy * (r + o), -d - L * 0.3], [ox * (r + o * 0.9), oy * (r + o * 0.85), -d - L * 0.55], [ox * (r + o * 1.2), oy * (r + o * 1.25), -d - L * 0.78], [ox * o * 0.7, oy * o * 0.75, -d - L]] as P3[], w: 0.5 + rand(i + 9) * 0.28 };
   });
 }
 
-// ---- Head, legs ----
-
-const EYE: P3 = [1.02, 0.98, 1.42], EYE_R = 0.45, GAZE = 0.98;
-const GS = Math.sin(GAZE), GC = Math.cos(GAZE);
-
-/** Skull with the upper jaw: brow ridges sweeping back, eye sockets, snarling muzzle, flared nostrils, lips, ears. */
-const skull: Sdf = (x0, y, z) => {
-  const x = Math.abs(x0);
-  let d = ell(x, y, z, [0, 0.5, -0.9], [1.5, 1.25, 1.85]);
-  d = smin(d, cap(x, y, z, [0, 0.1, -1.4], [0, -0.1, -3.4], 1.28, 1.12), 0.8);
-  d = smin(d, cap(x * 0.86, y * 1.16, z, [0, 0.14, 0.4], [0, 0.12, 4.6], 1.1, 0.76), 0.7);
-  d = smin(d, ell(x, y, z, [0, 0.72, 1.3], [0.95, 0.72, 1.5]), 0.5);
-  d = smin(d, ell(x, y, z, [0, 0.34, 5.0], [0.96, 0.52, 0.7]), 0.35);
-  d = smin(d, ell(x, y, z, [0.54, 0.7, 5.0], [0.42, 0.36, 0.62]), 0.22);
-  d = smin(d, cap(x, y, z, [0, 1.16, 0.9], [0, 0.74, 4.4], 0.3, 0.15), 0.35);
-  // Brow: heavy ridge from the bridge of the nose over the eye, ending in a swept-back point.
-  d = smin(d, cap(x, y, z, [0.5, 1.22, 2.7], [1.3, 1.72, 1.0], 0.24, 0.4), 0.26);
-  d = smin(d, cap(x, y, z, [1.3, 1.72, 1.0], [1.95, 2.3, -1.2], 0.4, 0.07), 0.24);
-  // Cheek bone, jaw muscle and a pointed ear.
-  d = smin(d, ell(x, y, z, [1.3, 0.02, 0.0], [0.8, 0.72, 1.3]), 0.5);
-  d = smin(d, cap(x, y, z, [1.75, 0.25, -0.5], [2.5, 0.35, -2.1], 0.34, 0.05), 0.35);
-  d = smin(d, cap(x, y, z, [1.45, 1.15, -1.0], [2.55, 1.6, -2.7], 0.32, 0.05), 0.3);
-  // Lips curling over the fangs.
-  d = smin(d, cap(x, y, z, [1.12, -0.36, 0.2], [0.98, -0.4, 3.0], 0.27, 0.2), 0.22);
-  d = smin(d, cap(x, y, z, [0.98, -0.4, 3.0], [0.84, -0.2, 4.8], 0.2, 0.24), 0.2);
-  d = smin(d, cap(x, y, z, [0.84, -0.2, 4.8], [0, -0.16, 5.52], 0.24, 0.2), 0.2);
-  d = smin(d, ell(x, y, z, [0.84, -0.1, 4.3], [0.3, 0.42, 0.42]), 0.2);
-  // Eyelids: a ball around the eye with an almond-shaped opening along its gaze, slanted into a scowl.
-  const ex = x - EYE[0], ey = y - EYE[1], ez = z - EYE[2], out = ex * GS + ez * GC, across = ex * GC - ez * GS;
-  d = smin(d, Math.sqrt(ex * ex + ey * ey + ez * ez) - EYE_R - 0.1, 0.16);
-  d = smax(d, -ell(across, ey + across * 0.3 + 0.02, out, [0, 0, 0.55], [0.44, 0.25, 0.6]), 0.05);
-  // Nostrils and palate are carved out.
-  d = smax(d, -cap(x, y, z, [0.7, 0.74, 5.42], [0.5, 0.62, 4.8], 0.15, 0.08), 0.1);
-  d = smax(d, -ell(x, y, z, [0, -0.86, 2.7], [0.76, 0.72, 2.75]), 0.16);
-  // Snarl wrinkles along the side of the muzzle.
-  const wr = Math.max(0, 1 - Math.abs(y - 0.42) / 0.5) * Math.max(0, 1 - Math.abs(z - 3.55) / 1.35) * Math.min(1, x * 1.6);
-  return d + 0.05 * wr * Math.sin(z * 9.5 + y * 3);
-};
-
-/** Lower jaw around its hinge. */
-const lowerJaw: Sdf = (x0, y, z) => {
-  const x = Math.abs(x0);
-  let d = cap(x, y, z, [1.18, -0.12, -0.1], [0.98, -0.42, 2.2], 0.44, 0.32);
-  d = smin(d, cap(x, y, z, [0.98, -0.42, 2.2], [0.7, -0.36, 4.1], 0.32, 0.28), 0.2);
-  d = smin(d, cap(x, y, z, [0.7, -0.36, 4.1], [0, -0.34, 4.75], 0.28, 0.32), 0.2);
-  d = smin(d, ell(x, y, z, [0, -0.7, 2.1], [0.88, 0.26, 2.35]), 0.3);
-  d = smin(d, ell(x, y, z, [0, -0.7, 4.4], [0.42, 0.4, 0.55]), 0.25);
-  d = smin(d, ell(x, y, z, [0, -0.45, -0.5], [1.15, 0.6, 1.2]), 0.4);
-  return smax(d, -ell(x, y, z, [0, 0.12, 2.35], [0.62, 0.6, 2.3]), 0.12);
-};
-
-// Limbs hang from their joint along -y; +z is forward.
-const upperArm: Sdf = (x, y, z) => {
-  let d = cap(x, y, z, [0, 0.2, 0], [0, -3.6, 0], 1.25, 0.76);
-  d = smin(d, ell(x, y, z, [0, -1.1, 0.4], [1.12, 1.75, 1.12]), 0.5);
-  d = smin(d, ell(x, y, z, [0, -2.1, -0.55], [0.7, 1.2, 0.62]), 0.4);
-  return smin(d, ell(x, y, z, [0, -3.7, -0.12], [0.82, 0.8, 0.92]), 0.4);
-};
-const foreArm: Sdf = (x, y, z) => {
-  let d = cap(x, y, z, [0, 0.1, 0], [0, -3.3, 0], 0.76, 0.48);
-  d = smin(d, ell(x, y, z, [0, -0.95, 0.24], [0.8, 1.3, 0.84]), 0.4);
-  return smin(d, cap(x, y, z, [0, -0.6, -0.5], [0, -3.0, -0.3], 0.3, 0.2), 0.25);
-};
-const TOES: { k0: P3; k1: P3; k2: P3; dir: P3; r: number }[] = [-1.5, -0.5, 0.5, 1.5].map((i) => {
-  const a = i * 0.46, s = Math.sin(a), c = Math.cos(a), l = 1.12 - Math.abs(i) * 0.08;
-  return { k0: [s * 0.6, -0.76, 0.35 + c * 0.55], k1: [s * (0.6 + l), -0.5, 0.35 + c * (0.55 + l)], k2: [s * (1.35 + l), -0.98, 0.35 + c * (1.3 + l)], dir: [s, -0.55, c], r: 0.33 };
-});
-TOES.push({ k0: [0, -0.6, -0.2], k1: [0, -0.5, -0.95], k2: [0, -0.95, -1.5], dir: [0, -0.8, -0.7], r: 0.28 });
-const foot: Sdf = (x, y, z) => {
-  let d = cap(x, y, z, [0, 0.1, 0], [0, -0.55, 0.25], 0.5, 0.56);
-  d = smin(d, ell(x, y, z, [0, -0.72, 0.5], [0.88, 0.42, 0.86]), 0.3);
-  for (const t of TOES) {
-    let q = cap(x, y, z, t.k0, t.k1, t.r, t.r * 0.8);
-    q = smin(q, ell(x, y, z, t.k1, [t.r * 1.05, t.r, t.r * 1.05]), 0.1);
-    q = smin(q, cap(x, y, z, t.k1, t.k2, t.r * 0.8, t.r * 0.68), 0.1);
-    d = smin(d, q, 0.14);
+/** One piece of the sculpture, which holds the left half only: with its mirror image it is whole. */
+export function both({ about: { scale, parts }, list }: Sculpture['model'], piece: Piece) {
+  const [from, n, start, count] = parts[piece], at = list(Int16Array, 'position'), spot = list(Uint16Array, 'uv'), tri = list(Uint16Array, 'index');
+  const pos = new Float32Array(n * 6), uv = new Uint16Array(n * 4), index = new Uint16Array(count * 2);
+  for (let i = 0; i < n * 3; i++) {
+    pos[i] = (at[from * 3 + i] / 32767) * scale;
+    pos[n * 3 + i] = i % 3 ? pos[i] : -pos[i];
   }
-  return d;
-};
+  uv.set(spot.subarray(from * 2, (from + n) * 2));
+  uv.copyWithin(n * 2, 0, n * 2);
+  // Seen in a mirror, a triangle goes round the other way.
+  for (let i = 0; i < count; i++) {
+    index[i] = tri[start + i];
+    index[count + i] = n + tri[start + i - (i % 3) + ((3 - (i % 3)) % 3)];
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2, true));
+  g.setIndex(new T.BufferAttribute(index, 1));
+  return g;
+}
 
-const add3 = (a: P3, b: P3, k: number): P3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const claw = (at: P3, dir: P3, L: number, r: number) => taper([add3(at, dir, -0.1), [at[0] + dir[0] * L * 0.5, at[1] + dir[1] * L * 0.35, at[2] + dir[2] * L * 0.5], [at[0] + dir[0] * L * 0.8, at[1] + dir[1] * L * 0.85, at[2] + dir[2] * L * 0.8], [at[0] + dir[0] * L * 0.78, at[1] + dir[1] * L * 1.5, at[2] + dir[2] * L * 0.78]], (t) => r * Math.pow(1 - t, 0.8) + 0.008, 8, 7);
-/** Slightly curved tooth: `up` = +1 for the lower jaw, -1 for the upper one. */
-const toothGeo = (x: number, y: number, z: number, L: number, r: number, up: number) => taper([[x, y - up * 0.12, z], [x * 1.03, y + up * L * 0.5, z + L * 0.1], [x * 1.0, y + up * L, z - L * 0.12]], (t) => r * Math.pow(1 - t, 0.7) + 0.006, 6, 6);
-const both = (f: (sx: number) => T.BufferGeometry[]) => [-1, 1].flatMap(f);
+const sides = <V>(f: (sx: number) => V[]) => [-1, 1].flatMap(f);
 
 /**
- * Builds the dragon: a scaled body skinned to a live spine in its vertex shader, a sculpted head with a
- * hinged jaw, four jointed five-clawed legs, mane, whiskers, dorsal fin and tail tuft. Uses none of the
- * city's seeded random numbers. Poses itself in dragon.ts.
+ * Builds the dragon: a scaled body skinned to a live spine in its vertex shader, mane, whiskers, dorsal fin and tail
+ * tuft, and places for the sculpted head with its hinged jaw and the four jointed legs, which arrive later (`wear`).
+ * Uses none of the city's seeded random numbers. Poses itself in dragon.ts.
  */
 export async function buildDragonModel(scene: T.Scene, uni: Uni, slice: Slice): Promise<DragonModel> {
   const du: DragonUni = {
@@ -339,13 +299,14 @@ export async function buildDragonModel(scene: T.Scene, uni: Uni, slice: Slice): 
     return new T.ShaderMaterial({ uniforms: { ...du, ...more }, vertexShader, fragmentShader, ...opts });
   };
   const C = (r: number, g: number, b: number) => new T.Color(r, g, b), DS2 = { side: T.DoubleSide };
-  const bodyM = mat(BODY_VS, BODY_FS), headM = mat(RIGID_VS, SKIN_FS, { uFq: 4.4 }), legM = mat(RIGID_VS, SKIN_FS, { uFq: 3 });
-  const toothM = mat(PLAIN_VS, BONE_FS, { uA: C(0.62, 0.46, 0.24), uB: C(0.95, 0.9, 0.78), uRing: 0 }), clawM = mat(PLAIN_VS, BONE_FS, { uA: C(0.34, 0.2, 0.09), uB: C(0.07, 0.045, 0.04), uRing: 0 }), hornM = mat(PLAIN_VS, BONE_FS, { uA: C(0.2, 0.1, 0.05), uB: C(0.86, 0.72, 0.5), uRing: 70 });
+  const blank = () => new T.DataTexture(new Uint8Array(4), 1, 1);
+  const bodyM = mat(BODY_VS, BODY_FS), skinM = mat(RIGID_VS, SKIN_FS, { uSkin: blank(), uBumps: blank() });
   const fire = { uA: C(0.34, 0.03, 0.02), uB: C(0.95, 0.25, 0.04), uC: C(1, 0.72, 0.26) };
   const maneM = mat(HAIR_BENT_VS, HAIR_FS, fire, DS2), tuftM = mat(HAIR_RIGID_VS, HAIR_FS, fire, DS2), beardM = mat(HAIR_RIGID_VS, HAIR_FS, { uA: C(0.55, 0.3, 0.1), uB: C(0.9, 0.6, 0.22), uC: C(1, 0.9, 0.66) }, DS2);
   const eyeM = mat('varying vec3 vW;varying vec3 vN;varying vec3 vO;void main(){vO=position;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', EYE_FS);
 
   const g = new T.Group();
+  g.visible = false;
   scene.add(g);
   /** Meshes on the live spine have no meaningful bounding sphere, so they are never culled. */
   const bent = (geometry: T.BufferGeometry, m: T.Material) => {
@@ -358,12 +319,16 @@ export async function buildDragonModel(scene: T.Scene, uni: Uni, slice: Slice): 
     par.add(o);
     return o;
   };
+  // The pieces of the sculpture, with nothing to see yet: only their skin, for its shader to be compiled.
+  const bare = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(9, 3)).setAttribute('uv', new T.Float32BufferAttribute(6, 2));
+  const worn: Record<Piece, T.Mesh[]> = { head: [], jaw: [], upper: [], fore: [], foot: [] };
+  const place = (par: T.Object3D, piece: Piece) => worn[piece].push(put(par, bare, skinM));
   bent(bodyGeo(), bodyM);
   bent(finGeo(), mat(FIN_VS, FIN_FS, {}, DS2));
   await slice();
-  bent(hair(maneLocks()), maneM);
+  bent(hair(maneLocks(), 16), maneM);
   await slice();
-  bent(hair(tailLocks()), maneM);
+  bent(hair(tailLocks(), 16), maneM);
   const pool = new T.PlaneGeometry(17, BODY, 1, 70);
   pool.rotateX(-Math.PI / 2);
   pool.translate(0, 0, -BODY / 2);
@@ -373,119 +338,60 @@ export async function buildDragonModel(scene: T.Scene, uni: Uni, slice: Slice): 
   const head = new T.Group(), jaw = new T.Group();
   head.scale.setScalar(HEAD);
   g.add(head);
-  put(head, await sculpt(skull, [-2.85, -1.5, -4.7], [2.85, 2.6, 5.95], 0.115, slice, (x, y, z, ny) => (ny < -0.25 && Math.abs(x) < 0.76 && z > -0.2 && z < 5.0 && y > -0.75 && y < 0.2 ? 1 : 0)), headM);
+  place(head, 'head');
   jaw.position.set(0, -0.5, -0.2);
   head.add(jaw);
-  put(jaw, await sculpt(lowerJaw, [-1.8, -1.35, -1.95], [1.8, 0.5, 5.25], 0.12, slice, (x, y, z, ny) => (ny > 0.15 && Math.abs(x) < 0.72 && z > 0 && z < 4.4 ? 1 : 0)), headM);
+  place(jaw, 'jaw');
+  const eyes = [-1, 1].map(() => put(head, new T.SphereGeometry(1, 24, 18), eyeM));
 
-  // Teeth: small ones along the lips, big canines near the front.
-  const upperTeeth = both((s) => {
-    const t = [toothGeo(s * 0.8, -0.4, 4.32, 1.2, 0.2, -1), toothGeo(s * 0.52, -0.28, 5.05, 0.42, 0.11, -1), toothGeo(s * 0.2, -0.27, 5.28, 0.36, 0.1, -1)];
-    for (let z = 0.9, i = 0; z < 4.0; z += 0.36, i++) t.push(toothGeo(s * (0.99 - 0.03 * z), -0.5, z, i % 3 === 1 ? 0.62 : 0.4, 0.12, -1));
-    return t;
-  });
-  put(head, mergeGeometries(upperTeeth), toothM);
-  const lowerTeeth = both((s) => {
-    const t = [toothGeo(s * 0.62, -0.16, 4.12, 1.0, 0.18, 1), toothGeo(s * 0.32, -0.12, 4.52, 0.36, 0.1, 1)];
-    for (let z = 0.7, i = 0; z < 3.7; z += 0.36, i++) t.push(toothGeo(s * (0.99 - 0.06 * z), -0.14 - 0.02 * z, z, i % 3 === 0 ? 0.52 : 0.34, 0.11, 1));
-    return t;
-  });
-  put(jaw, mergeGeometries(lowerTeeth), toothM);
-  const tongue = taper([[0, -0.35, 0.2], [0, -0.12, 1.6], [0, -0.02, 2.9], [0, 0.22, 3.9], [0, 0.12, 4.7]], (t) => 0.42 * Math.pow(1 - t, 0.45) + 0.02, 14, 10);
-  tongue.scale(1, 0.55, 1);
-  tongue.setAttribute('aA', new T.BufferAttribute(new Float32Array(tongue.attributes.position.count * 2).fill(1), 2));
-  put(jaw, tongue, headM);
-  // Antlers: a main beam a side with three tines, sculpted so they grow out of it without a seam.
-  const curve = (pts: P3[]) => new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), limbs: [P3, P3, number, number][][] = [];
-  const limb = (c: T.CatmullRomCurve3, n: number, r: (t: number) => number) =>
-    limbs.push(Array.from({ length: n }, (_, i) => [c.getPointAt(i / n).toArray() as P3, c.getPointAt((i + 1) / n).toArray() as P3, r(i / n), r((i + 1) / n)]));
-  const root: P3 = [0.72, 1.45, -0.8], beam = curve([root, [1.1, 2.5, -2.0], [1.65, 3.5, -3.6], [1.95, 4.8, -5.2], [1.6, 5.9, -6.9]]);
-  limb(beam, 10, (t) => 0.39 - 0.31 * t);
-  for (const [t, mid, tip] of [[0.2, [0.2, 0.9, 0.5], [0.25, 1.9, 0.3]], [0.38, [0.75, 0.8, -0.1], [1.25, 2.0, -0.9]], [0.62, [0.75, 0.5, -0.8], [1.15, 1.5, -2.0]]] as [number, P3, P3][]) {
-    const at = beam.getPointAt(t).toArray() as P3;
-    limb(curve([at, add3(at, mid, 1), add3(at, tip, 1)]), 6, (q) => (0.23 - 0.15 * t) * (1 - q) + 0.075);
-  }
-  const antler = await sculpt((x, y, z) => limbs.reduce((d, l) => smin(d, Math.min(...l.map((c) => cap(x, y, z, ...c))), 0.3), 9), [0.1, 0.9, -7.4], [3.4, 6.4, 0], 0.09, slice);
-  const ap = antler.attributes.position, auv = new Float32Array(ap.count * 2);
-  for (let i = 0; i < ap.count; i++) auv.set([ap.getX(i) * 0.15, Math.hypot(ap.getX(i) - root[0], ap.getY(i) - root[1], ap.getZ(i) - root[2]) / 8], i * 2);
-  antler.setAttribute('uv', new T.BufferAttribute(auv, 2));
-  // Mirrored for the left side; three flips the winding for negative scales.
-  for (const s of [-1, 1]) put(head, antler, hornM).scale.x = s;
-  const eyes = [-1, 1].map((s) => {
-    const e = put(head, new T.SphereGeometry(EYE_R, 24, 18), eyeM);
-    e.position.set(s * EYE[0], EYE[1], EYE[2]);
-    e.rotation.y = s * GAZE;
-    return e;
-  });
-  await slice();
-
-  // Whiskers, cheek fringe and eyebrows on the head; beard on the jaw.
-  const headHair = both((s) => [
-    ...[0, 1].map((k) => {
-      const w = taper(([[0.45, 0.3, 4.6], [1.9, 0.5, 5.05], [3.3, 0.3, 4.0], [4.5, -0.4, 1.6], [5.2, -1.0, -1.8], [5.5, -1.1, -5.4], [5.2, -0.6, -9]] as P3[]).slice(0, k ? 5 : 7).map((p) => [p[0] * s * (k ? 0.72 : 1), p[1] - (k ? 0.55 : 0), p[2] - (k ? 0.5 : 0)] as P3), (t) => (k ? 0.09 : 0.14) * (1 - t) + 0.02, 30, 6);
-      w.setAttribute('aF', new T.Float32BufferAttribute(Array.from({ length: w.attributes.position.count }, () => [s + k * 2 + 2, k ? 7 : 13]).flat(), 2));
+  // Whiskers that grow out of the nose and the lip.
+  const whiskers = sides((s) =>
+    ([[0.13, 13, [[0.62, 0.84, 3.3], [1.3, 0.84, 4.1], [2.5, 0.7, 4.25], [3.8, 0.35, 3.0], [4.8, -0.25, 0.5], [5.4, -0.6, -2.9], [5.4, -0.1, -6.6], [4.9, 0.8, -9.4]]], [0.1, 7, [[0.7, 0.16, 3.3], [1.35, -0.06, 3.9], [2.1, -0.5, 3.5], [2.8, -0.95, 1.9], [3.2, -1.1, -0.4], [3.2, -0.8, -2.8]]]] as [number, number, P3[]][]).map(([r, L, pts], k) => {
+      const w = taper(pts.map(([x, y, z]) => [x * s, y, z]), (t) => r * (1 - t) ** 0.8 + 0.015, 40, 8);
+      w.setAttribute('aF', new T.Float32BufferAttribute(Array.from({ length: w.attributes.position.count }, () => [s + k * 2 + 2, L]).flat(), 2));
       return w;
     }),
-    hair(
-      Array.from({ length: 6 }, (_, i): Lock => {
-        const z = 1.9 - i * 0.55, L = 1.5 + i * 0.32;
-        return { pts: [[s * (0.95 + i * 0.13), 1.75 + i * 0.08, z], [s * (1.2 + i * 0.16), 2.3 + i * 0.08, z - L * 0.35], [s * (1.5 + i * 0.17), 2.5 + i * 0.1, z - L]], w: 0.2 };
-      }),
-      6,
-    ),
+  );
+  put(head, mergeGeometries(whiskers), mat(HAIR_RIGID_VS, WHISKER_FS));
+  // Flames all around the back of the cheeks, short ones over long ones.
+  const cheeks = sides((s) =>
+    Array.from({ length: 44 }, (_, i) => {
+      const a = -1.45 + ((i % 22) / 21) * 2.6, long = i < 22, c = Math.cos(a), h = Math.sin(a), L = (long ? 4 : 2.2) + rand(i + 5) * 1.9;
+      return flame([s * (0.72 + 0.56 * c), 0.05 + 1.12 * h, (long ? -1.5 : -0.95) - rand(i + 80) * 0.5], [s * (0.3 + 0.36 * c), 0.42 * h - 0.05, -0.86], [s * h * 0.6, c, 0.3], L, 0.075, 0.27 + rand(i + 33) * 0.12, i);
+    }),
+  );
+  put(head, hair(cheeks, 14), tuftM);
+  // The beard: tufts all along the jaw, and a long one at the chin.
+  const beard = sides((s) => [
+    ...Array.from({ length: 24 }, (_, i) => {
+      const z = 3.55 - (i / 23) * 3.5, x = 0.4 + 0.62 * Math.min(1, (3.6 - z) / 2.4) - rand(i + 20) * 0.18;
+      return flame([s * x, -0.86 + rand(i + 3) * 0.12, z], [s * 0.34, -0.62, -0.7], [s * 0.8, 0.5, 0], 1.25 + rand(i) * 1.1 + (3.5 - z) * 0.22, 0.09, 0.17 + rand(i + 3) * 0.08, i);
+    }),
+    ...Array.from({ length: 9 }, (_, i) => flame([s * rand(i + 60) * 0.34, -1.08, 3.75 - rand(i + 50) * 0.7], [s * 0.1, -0.66, -0.74], [s, 0.2, 0], 2.4 + rand(i + 9) * 1.9, 0.08, 0.17 + rand(i + 13) * 0.08, i + 40)),
   ]);
-  put(head, mergeGeometries(headHair), beardM);
-  put(
-    head,
-    hair(
-      [-1, 1].flatMap((s) =>
-        Array.from({ length: 34 }, (_, i): Lock => {
-          const a = -1.15 + (i / 33) * 2.5, L = 3.2 + rand(i + 5) * 3.2, o = 0.9 + rand(i) * 1.1, y = 0.3 + Math.sin(a) * 1.25, x = 1.15 + Math.cos(a) * 0.5;
-          return { pts: [[s * x, y, -0.9 - rand(i + 80) * 0.8], [s * (x + o), y + Math.sin(a) * 0.7, -1.6 - L * 0.25], [s * (x + o * 1.2), y + Math.sin(a) * 1.3, -1.6 - L * 0.6], [s * (x + o * 0.8), y + Math.sin(a) * 1.2, -1.6 - L]], w: 0.24 + rand(i + 33) * 0.1 };
-        }),
-      ),
-    ),
-    tuftM,
-  );
-  put(
-    jaw,
-    hair(
-      Array.from({ length: 46 }, (_, i): Lock => {
-        const s = i % 2 ? 1 : -1, z = 4.45 - rand(i + 50) * 2.7, x = s * (0.08 + rand(i + 20) * Math.min(0.75, 0.2 + (4.6 - z) * 0.3)), L = 1.8 + rand(i) * 3.4, sw = (rand(i + 70) - 0.5) * 0.9;
-        return { pts: [[x, -0.72, z], [x * 1.1 + sw * 0.3, -1.05 - L * 0.2, z - L * 0.18], [x * 1.2 + sw, -1.1 - L * 0.36, z - L * 0.6], [x + sw * 0.4, -1.1 - L * 0.4, z - L]], w: 0.13 + rand(i + 3) * 0.1 };
-      }),
-      7,
-    ),
-    beardM,
-  );
+  put(jaw, hair(beard, 12), beardM);
   await slice();
 
-  // Four legs sharing the same sculpted pieces.
-  const upG = await sculpt(upperArm, [-1.6, -4.75, -1.6], [1.6, 1.75, 1.85], 0.16, slice), foG = await sculpt(foreArm, [-1.15, -3.95, -1.15], [1.15, 1.05, 1.35], 0.13, slice), ftG = await sculpt(foot, [-2.2, -1.5, -2.1], [2.2, 0.75, 3.4], 0.11, slice);
-  const clG = mergeGeometries(TOES.map((t) => claw(t.k2, t.dir, t.r > 0.3 ? 1.05 : 0.8, t.r * 0.62)));
-  const tfG = hair(
-    Array.from({ length: 16 }, (_, i): Lock => {
-      const a = (i / 15 - 0.5) * 2.2, L = 2.4 + rand(i) * 2.6, x = Math.sin(a), y0 = -3.4 + rand(i + 7) * 1.6;
-      return { pts: [[x * 0.7, y0, -0.5], [x * 1.2, y0 + 0.2, -0.9 - L * 0.35], [x * 1.4, y0 + 0.7, -0.9 - L * 0.7], [x * 1.2, y0 + 1.5, -0.9 - L]], w: 0.24 };
-    }),
-    7,
-  );
+  // Four legs, all cut from the same pieces, with flames at the elbows.
+  const elbow = hair(Array.from({ length: 18 }, (_, i) => {
+    const a = (i / 17 - 0.5) * 2.2, x = Math.sin(a);
+    return flame([x * 0.62, -3.5 + rand(i + 7) * 1.7, -0.5], [x * 0.3, 0.32, -0.9], [0.5, 0.8, 0.2], 2.6 + rand(i) * 2.6, 0.08, 0.26, i);
+  }), 12);
   const legs: Leg[] = [];
   for (const front of [true, false])
     for (const sx of [-1, 1]) {
-      const upper = new T.Group(), fore = new T.Group(), ft = new T.Group();
+      const upper = new T.Group(), fore = new T.Group(), foot = new T.Group();
       g.add(upper);
-      put(upper, upG, legM);
-      put(upper, tfG, tuftM);
+      place(upper, 'upper');
+      put(upper, elbow, tuftM);
       fore.position.y = -3.7;
       upper.add(fore);
-      put(fore, foG, legM);
-      ft.position.y = -3.35;
-      fore.add(ft);
-      put(ft, ftG, legM);
-      put(ft, clG, clawM);
+      place(fore, 'fore');
+      foot.position.y = -3.35;
+      fore.add(foot);
+      place(foot, 'foot');
       upper.scale.setScalar(front ? 0.98 : 1.08);
-      legs.push({ upper, fore, foot: ft, sx, front, d: front ? BODY * 0.165 : BODY * 0.59 });
+      legs.push({ upper, fore, foot, sx, front, d: front ? BODY * 0.165 : BODY * 0.59 });
     }
 
   // The flaming pearl it chases: flames stream back from it towards the dragon.
@@ -506,7 +412,31 @@ export async function buildDragonModel(scene: T.Scene, uni: Uni, slice: Slice): 
   const halo = new T.Sprite(new T.SpriteMaterial({ map: radialTex(128, [[0, 'rgba(255,240,200,.85)'], [0.2, 'rgba(255,200,110,.4)'], [1, 'rgba(255,150,40,0)']]), color: new T.Color(0.6, 0.52, 0.42), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
   halo.scale.set(10, 10, 1);
   pearl.add(halo);
-  return { g, uni: du, head, jaw, eyes, legs, pearl };
+  const wear: DragonModel['wear'] = async ({ model, pictures }, maxAniso, upload) => {
+    for (const i of [0, 1]) {
+      const map = new T.Texture(pictures[i]), u = skinM.uniforms[i ? 'uBumps' : 'uSkin'];
+      map.flipY = false;
+      map.anisotropy = maxAniso;
+      map.needsUpdate = true;
+      await upload(map);
+      u.value.dispose();
+      u.value = map;
+    }
+    for (const piece of Object.keys(worn) as Piece[]) {
+      const geometry = both(model, piece);
+      worn[piece].forEach((o) => (o.geometry = geometry));
+    }
+    bare.dispose();
+    const [x, y, z, r, turn] = model.about.eye;
+    eyes.forEach((e, i) => {
+      const s = i ? 1 : -1;
+      e.position.set(s * x, y, z);
+      e.rotation.y = s * turn;
+      e.scale.setScalar(r);
+    });
+    g.visible = true;
+  };
+  return { g, uni: du, head, jaw, legs, pearl, wear };
 }
 
 export { girth };
