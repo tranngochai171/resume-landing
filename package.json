@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "build:portrait": "node scripts/build-portrait.mjs",
     "build:poster": "node scripts/build-poster.mjs",
-    "build:people": "node scripts/people/build.mjs"
+    "build:people": "node scripts/people/build.mjs",
+    "build:pillar": "node scripts/pillar/build.mjs"
   },
   "dependencies": {
     "@studio-freight/lenis": "^1.0.42",

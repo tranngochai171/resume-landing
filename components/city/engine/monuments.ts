@@ -3,16 +3,23 @@ import { CPS, type SectorId } from '../data';
 import { benThanh } from './gates/benThanh';
 import { cauRong } from './gates/cauRong';
 import { chuaCau } from './gates/chuaCau';
-import { khueVanCac } from './gates/khueVanCac';
+import { carvedStone, carvePillars, khueVanCac, type Carving } from './gates/khueVanCac';
 import { Kit } from './gates/kit';
 import { ngoMon } from './gates/ngoMon';
 import { gateMaterials, type GateMaterials } from './gates/paint';
+import type { Upload } from './models';
+import { shines } from './street/mirrors';
 import { canvasTex, type Fonts } from './textures';
 import type { Slice } from './yield';
 
 export type Gate = { g: T.Group; holo: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>; hy: number; /** Close enough to show in the wet road and in the mirrors. */ near: boolean };
 export type ClockHands = { h: T.Object3D; m: T.Object3D };
-export type GateBits = { gates: Gate[]; clocks: ClockHands[] };
+export type GateBits = {
+  gates: Gate[];
+  clocks: ClockHands[];
+  /** Puts the carved faces on the pillars of Khuê Văn Các once they have arrived. */
+  carve: (c: Carving, maxAniso: number, upload: Upload) => Promise<void>;
+};
 
 /** Hands its parts to the kit. Says how high the label floats and where clock faces are: x, y, z, turn. */
 type Landmark = (k: Kit, m: GateMaterials) => { hy: number; faces?: [number, number, number, number][] };
@@ -83,5 +90,12 @@ export async function buildGates(scene: T.Scene, fonts: Fonts, slice: Slice): Pr
     scene.add(g);
     gates.push({ g, holo, hy, near: false });
   }
-  return { gates, clocks };
+  const carve: GateBits['carve'] = async ({ model, picture }, maxAniso, upload) => {
+    const gate = gates[CPS.findIndex((c) => c.id === 'ledger')], skin = carvedStone(picture, maxAniso), k = new Kit();
+    await upload(skin.map!);
+    carvePillars(k, skin, model);
+    await k.build(gate.g, slice);
+    shines(gate.g, false, gate.near);
+  };
+  return { gates, clocks, carve };
 }

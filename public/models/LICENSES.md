@@ -1,6 +1,7 @@
 # Where the models come from
 
-The files in this folder are made by `pnpm build:people` (`scripts/people`) from the works below.
+`pillar.bin` and `pillar.webp` are this project's own work, made by `pnpm build:pillar` (`scripts/pillar`).
+The other files in this folder are made by `pnpm build:people` (`scripts/people`) from the works below.
 They were cut, recoloured, combined and packed for the city; nobody named here has endorsed the result.
 
 ## People and jacket: Microsoft Rocketbox
