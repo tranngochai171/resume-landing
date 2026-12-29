@@ -402,12 +402,15 @@ if keep:
     t.links.new(shiny.outputs[0], end.inputs['Surface'])
     for o in thin.values():
         o.hide_set(True)
-    for name, at, turn in (('head', (0, 0, 0), 0), ('jaw', (0, .2, -.5), .35), ('upper', (7, 0, 1), 0), ('fore', (7, 0, -2.7), 0), ('foot', (7, 0, -6.05), 0)):
+    for name, at, turn in (('head', (0, 0, 0), 0), ('antler', (0, 0, 0), 0), ('jaw', (0, .2, -.5), .35), ('upper', (7, 0, 1), 0), ('fore', (7, 0, -2.7), 0), ('foot', (7, 0, -6.05), 0)):
         for o in (fine[name], bpy.data.objects[name + ' right']):
             o.location, o.rotation_euler, o.hide_render = at, (turn, 0, 0), False
+    amber = bpy.data.materials.new('eye')
+    amber.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.9, .3, .02, 1)
     for side in (-1, 1):
         x, y, z = shape.EYE
         bpy.ops.mesh.primitive_uv_sphere_add(radius=shape.EYE_R, location=(side * x, -z, y))
         bpy.context.object.name = 'eye'
         bpy.context.object.data.shade_smooth()
+        bpy.context.object.data.materials.append(amber)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(keep[0]), compress=True)
