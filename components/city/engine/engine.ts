@@ -16,6 +16,7 @@ import { deadzone, tune } from './pure';
 import { applyAssets, fetchTextures, reserveAssetSlots, type AssetSlots } from './assets';
 import { fetchArms, wearArms } from './arms';
 import { fetchDragon } from './dragonModel';
+import { fetchMachine } from './machine';
 import { fetchCarving } from './gates/khueVanCac';
 import { fetchPeople } from './street/people';
 import { postMaterials, warmUp } from './warm';
@@ -248,7 +249,7 @@ export class Engine {
     this.cam = cam;
     scene.add(cam);
     cam.updateMatrixWorld();
-    const aniso = r.capabilities.getMaxAnisotropy(), textures = fetchTextures(aniso), dragon = fetchDragon(), arms = fetchArms(), carving = fetchCarving(), people = fetchPeople();
+    const aniso = r.capabilities.getMaxAnisotropy(), textures = fetchTextures(aniso), dragon = fetchDragon(), bike = fetchMachine('bike', ['colour', 'rest', 'glow']), arms = fetchArms(), carving = fetchCarving(), people = fetchPeople();
     // Build in short slices so the page (SKIP, keys) stays responsive and no task blocks the thread.
     // Every step checks for disposal: an unmount or fallback mid-build stops the build right there.
     const slice = slicer(SLICE_MS, { cancelled: () => this.dead });
@@ -256,7 +257,7 @@ export class Engine {
     const W = (this.w = await buildWorld(scene, FOG, this.fonts, slice));
     if (this.dead) return;
     await mergeStatic(scene, [W.track.g, W.dragon.g, W.dragon.pearl, ...W.clocks.flatMap((c) => [c.h, c.m])], slice);
-    this.ck = await buildCockpit(cam, W.mirrors.uni, slice);
+    this.ck = buildCockpit(cam, W.mirrors.uni);
     this.drawDash();
     await slice();
     this.shards = buildShards(scene);
@@ -310,6 +311,8 @@ export class Engine {
     // The dragon first: it is on the first screen.
     dragon
       .then((d) => d && W.dragon.wear(d, aniso, upload))
+      .then(() => bike)
+      .then((b) => b && this.ck.wear(b, aniso, upload))
       .then(() => arms)
       .then((a) => a && wearArms(this.ck.arms, a, aniso, upload))
       .then(() => carving)
