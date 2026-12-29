@@ -269,7 +269,7 @@ test.describe('Neon City (3D)', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveTitle(/Tran Ngoc Hai.*Senior Fullstack Developer/);
     const picture = new URL((await page.locator('meta[property="og:image"]').getAttribute('content'))!).pathname;
-    expect(picture).toBe('/og-ride.jpg');
+    expect(picture).toBe('/og-dragon.jpg');
     expect((await request.get(picture)).status()).toBe(200);
     await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /Tran Ngoc Hai, Senior Fullstack Developer/);
   });

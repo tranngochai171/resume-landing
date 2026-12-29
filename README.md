@@ -5,7 +5,7 @@ It is a ride: you take a neon bike down a 3D Sài Gòn avenue at night, and ever
 
 **Live: [topy-tran.vercel.app](https://topy-tran.vercel.app)**
 
-[![A neon bike rides down a Sài Gòn avenue at night towards the Ngọ Môn gate, below a dragon that breathes fire](public/og-ride.jpg)](https://topy-tran.vercel.app)
+[![A neon bike rides down a Sài Gòn avenue at night, past the golden Dragon Bridge, towards a red dragon](public/og-dragon.jpg)](https://topy-tran.vercel.app)
 
 ## The pages
 
