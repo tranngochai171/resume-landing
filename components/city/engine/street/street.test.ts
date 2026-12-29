@@ -71,7 +71,7 @@ describe('Glow', () => {
 });
 
 describe('the models', () => {
-  it.each([['people.bin', 4], ['arms.bin', 4]])('%s: every triangle has its points', (name, size) => {
+  it.each([['people.bin', 4], ['sleeves.bin', 4]])('%s: every triangle has its points', (name, size) => {
     const { list } = model(name), points = list(Int8Array, 'normal').length / size, index = list(Uint16Array, 'index');
     expect(index.length % 3).toBe(0);
     expect(index.reduce((a, b) => Math.max(a, b), 0)).toBe(points - 1);
@@ -110,7 +110,7 @@ describe('the models', () => {
     it('arrive in one piece', async () => {
       const [people, arms, carving, dragon] = await answer((url) => new Response(readFileSync(`public${url}`)));
       expect(people!.cast.about).toEqual(cast.about);
-      expect(arms!.model.about.sleeves).toBeGreaterThan(0);
+      expect(arms!.glove.model.about.hands).toHaveLength(2);
       expect(carving!.model.about.size).toHaveLength(3);
       expect(dragon!.pictures).toHaveLength(2);
     });

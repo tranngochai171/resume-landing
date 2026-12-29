@@ -90,7 +90,7 @@ export function ride(e: Engine, dt: number, t: number) {
   }
 
   // Cockpit slides in on ignition / touchdown and drops away on lift-off.
-  e.ckT += dt;
+  if (e.ck.ready) e.ckT += dt;
   const ease = Math.min(1, e.ckT / 1.3), ck = e.ck.ck;
   if (fly) {
     e.ckOut += dt;

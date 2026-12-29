@@ -48,13 +48,12 @@ export function animateWorld(e: Engine, dt: number, t: number) {
   W.streaks.visible = su.uA.value > 0.01;
 
   // Sky traffic wraps around the camera and climbs over the gates.
-  const m = e.m4, cz = c.position.z;
-  W.sp.forEach((s, i) => {
+  const cz = c.position.z;
+  W.sp.forEach((s) => {
     s.z += s.v * dt;
     if (s.z < cz - 1900) s.z += 2300;
     if (s.z > cz + 400) s.z -= 2300;
     let y = s.y + Math.sin(t * 0.8 + s.ph) * 0.4;
-    const d = Math.sign(s.v);
     if (Math.abs(s.x) < 36)
       for (const zc of W.clearZ) {
         if (y >= zc.y) continue;
@@ -65,16 +64,8 @@ export function animateWorld(e: Engine, dt: number, t: number) {
         }
       }
     s._y = y;
-    m.makeTranslation(s.x, y, s.z);
-    W.spBody.setMatrixAt(i, m);
-    m.makeTranslation(s.x, y, s.z + d * 3.3);
-    W.spLight.setMatrixAt(i * 2, m);
-    m.makeTranslation(s.x, y + 0.1, s.z - d * 3.3);
-    W.spLight.setMatrixAt(i * 2 + 1, m);
   });
-  placeCraft(e.craft, W.sp, W.spBody, W.spLight, c.position, t);
-  W.spBody.instanceMatrix.needsUpdate = true;
-  W.spLight.instanceMatrix.needsUpdate = true;
+  placeCraft(e.craft, W.sp, c.position, t);
 
   W.gates.forEach((g, i) => {
     // Further away the fog swallows it.

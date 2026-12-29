@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the people of the city from Microsoft Rocketbox: public/models/people.bin (bodies and movements), people.webp (their
-// clothes and faces), guests.webp (pictures of some of them for the insides of shops) and arms.bin and arms.webp (the rider's
-// arms, rider.mjs). Run with: pnpm build:people
+// clothes and faces), guests.webp (pictures of some of them for the insides of shops) and sleeves.bin and sleeves.webp (the
+// rider's jacket, rider.mjs). Run with: pnpm build:people
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -211,4 +211,4 @@ await sharp({ create: { width: GUEST[0] * GUESTS.length, height: GUEST[1], chann
 
 // ---- The rider themselves ----
 await rider(OUT, bones.f.still);
-for (const f of ['people.bin', 'people.webp', 'guests.webp', 'arms.bin', 'arms.webp']) console.log(f, (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0), 'KB');
+for (const f of ['people.bin', 'people.webp', 'guests.webp', 'sleeves.bin', 'sleeves.webp']) console.log(f, (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0), 'KB');

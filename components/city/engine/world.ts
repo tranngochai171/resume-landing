@@ -57,8 +57,6 @@ export type World = GateBits & {
   clearZ: { z0: number; z1: number; y: number }[];
   fire: Fire;
   sp: Car[];
-  spBody: T.InstancedMesh;
-  spLight: T.InstancedMesh;
   rain: T.LineSegments<T.BufferGeometry, T.ShaderMaterial>;
   streaks: T.LineSegments<T.BufferGeometry, T.ShaderMaterial>;
   track: Track;
@@ -549,16 +547,6 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
     const y = low ? R(12, 17) : R(28, 150);
     sp.push({ x, y, z: R(-2200, 400), v: dir * R(35, 110), ph: rnd() * 6, _y: y });
   }
-  const spBody = new T.InstancedMesh(new T.BoxGeometry(4.4, 0.5, 5.8), new T.MeshStandardMaterial({ color: 0x1a1824, roughness: 0.4, metalness: 0.3 }), NS);
-  const spLight = new T.InstancedMesh(new T.BoxGeometry(2.4, 0.22, 0.14), new T.MeshBasicMaterial({ color: 0xffffff }), NS * 2);
-  for (let i = 0; i < NS; i++) {
-    spLight.setColorAt(i * 2, new T.Color(2, 2.2, 2.4));
-    spLight.setColorAt(i * 2 + 1, new T.Color(2.6, 0.15, 0.3));
-  }
-  spBody.frustumCulled = false;
-  spLight.frustumCulled = false;
-  scene.add(spBody);
-  scene.add(shines(spLight));
   await slice();
 
   // Rain streaks that wrap around the camera.
@@ -621,5 +609,5 @@ gl_FragColor=vec4(mix(col,fogColor,clamp(fg,0.,1.)),1.);}`;
     await upload(street.invite(p.guests));
     rows.push(...(await crowd.fill(p, maxAniso, upload)));
   };
-  return { ...gates, dragon, uni, sky, clearZ, fire, sp, spBody, spLight, rain, streaks, track, rows, traffic: crowd.traffic, fill, mirrors, glow };
+  return { ...gates, dragon, uni, sky, clearZ, fire, sp, rain, streaks, track, rows, traffic: crowd.traffic, fill, mirrors, glow };
 }
